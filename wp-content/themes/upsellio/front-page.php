@@ -169,7 +169,17 @@ get_header();
 <div style="max-width: 1160px; margin: 0 auto; padding: 0 24px">
 <div style="display: flex; flex-wrap: wrap; gap: 64px; align-items: center">
 <div style="flex: 1 1 360px; min-width: 0; max-width: 460px">
-<div style="aspect-ratio:4/5;border-radius:28px;background:#dff5ef;overflow:hidden;display:grid;place-items:center;color:#06745f"><?php $portrait=function_exists('upsellio_get_template_asset_url')?upsellio_get_template_asset_url('home_about_photo','large'):''; if($portrait): ?><img src="<?php echo esc_url($portrait); ?>" alt="Sebastian Kelm" loading="lazy" style="width:100%;height:100%;object-fit:cover"><?php else: ?><span style="font:800 56px 'Bricolage Grotesque',sans-serif">SK</span><?php endif; ?></div>
+<div style="aspect-ratio:4/5;border-radius:28px;background:#dff5ef;overflow:hidden;display:grid;place-items:center;color:#06745f"><?php // Match the portrait source and fallback used on the About page.
+$founder = function_exists('upsellio_get_trust_seo_section') ? upsellio_get_trust_seo_section('founder') : [];
+$hero_portrait_slot = function_exists('upsellio_get_home_media_slot') ? upsellio_get_home_media_slot('hero_portrait') : [];
+$portrait = '';
+if (is_array($hero_portrait_slot) && !empty($hero_portrait_slot['attachment_id'])) {
+    $portrait = (string) wp_get_attachment_image_url((int) $hero_portrait_slot['attachment_id'], 'large');
+}
+if ($portrait === '') {
+    $portrait = (string) ($founder['photo_url'] ?? '');
+}
+if ($portrait !== '') : ?><img src="<?php echo esc_url($portrait); ?>" alt="<?php echo esc_attr((string) ($founder['name'] ?? 'Sebastian Kelm')); ?>" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;object-position:center"><?php else: ?><span style="font:800 56px 'Bricolage Grotesque',sans-serif">SK</span><?php endif; ?></div>
 </div>
 <div style="flex: 1 1 460px; min-width: 0">
 <p style="margin: 0 0 12px; font-size: 14px; font-weight: 700; color: #06745f">O mnie</p>
