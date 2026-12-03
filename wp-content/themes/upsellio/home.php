@@ -18,7 +18,9 @@ $payload = upsellio_get_blog_payload($category, $tags, $search, $paged);
 $blog_query = $payload['blog_query'];
 $posts = $blog_query->posts;
 $featured = $paged === 1 && $category === '' && $search === '' && !$tags ? array_shift($posts) : null;
-$categories = $payload['categories'];
+$categories = array_values(array_filter($payload['categories'], static function ($cat) {
+    return $cat->slug !== 'uncategorized';
+}));
 $lead_magnet = function_exists('upsellio_get_primary_lead_magnet') ? upsellio_get_primary_lead_magnet() : [];
 $contact_url = function_exists('upsellio_get_contact_page_url') ? upsellio_get_contact_page_url() : home_url('/kontakt/');
 if (!$contact_url) { $contact_url = home_url('/kontakt/'); }

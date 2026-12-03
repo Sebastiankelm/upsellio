@@ -107,6 +107,15 @@ function upsellio_render_reference_footer($args = [])
             }
             $link_label = trim((string) ($section_link["label"] ?? ""));
             $link_url = $normalize_url((string) ($section_link["url"] ?? ""));
+            // Resolve legacy configured footer entries to published dedicated service pages.
+            $service_paths = ["strony firmowe" => "strony-firmowe", "landing pages" => "landing-pages", "sklepy woocommerce" => "sklepy-woocommerce"];
+            $service_slug = $service_paths[strtolower($link_label)] ?? "";
+            if ($service_slug !== "") {
+                $service_page = get_page_by_path($service_slug);
+                if ($service_page instanceof WP_Post && $service_page->post_status === "publish") {
+                    $link_url = get_permalink($service_page);
+                }
+            }
             if ($link_label === "" || $link_url === "") {
                 continue;
             }
