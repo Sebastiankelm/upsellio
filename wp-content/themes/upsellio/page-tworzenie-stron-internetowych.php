@@ -15,9 +15,9 @@ add_action("wp_head", static function () {
     if (!is_page_template("page-tworzenie-stron-internetowych.php")) return;
 
     $url = function_exists("upsellio_get_websites_page_url") ? (string) upsellio_get_websites_page_url() : "";
-    echo '<meta name="description" content="Tworzenie stron internetowych dla małych firm i usług lokalnych. Strony i landing pages pod konwersję, SEO i kampanie reklamowe. Bezpłatna analiza.">' . "\n";
+    echo '<meta name="description" content="Tworzenie stron internetowych dla firm B2B i usługowych. Strony i landing pages pod konwersję, SEO i kampanie reklamowe. Bezpłatna analiza.">' . "\n";
     echo '<meta property="og:title" content="Tworzenie stron internetowych dla firm | Upsellio">' . "\n";
-    echo '<meta property="og:description" content="Strony internetowe i landing pages pod konwersję, SEO oraz kampanie reklamowe dla małych firm, usług lokalnych i e-commerce.">' . "\n";
+    echo '<meta property="og:description" content="Strony internetowe i landing pages pod konwersję, SEO oraz kampanie reklamowe dla firm B2B, usługowych i e-commerce.">' . "\n";
     echo '<meta property="og:type" content="website">' . "\n";
     echo '<meta property="og:url" content="' . esc_url($url) . '">' . "\n";
     $og_image = function_exists("upsellio_get_default_og_image_url") ? upsellio_get_default_og_image_url() : "";
