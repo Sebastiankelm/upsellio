@@ -180,7 +180,7 @@ add_action("template_redirect", "upsellio_seo_redirect_legacy_content_alias", 1)
 
 function upsellio_seo_indexing_blog_filter_params()
 {
-    return ["s", "category", "tags"];
+    return ["s", "blog_search", "category", "tags", "tag"];
 }
 
 function upsellio_seo_indexing_request_has_blog_filter_params()
@@ -193,9 +193,19 @@ function upsellio_seo_indexing_request_has_blog_filter_params()
     return false;
 }
 
+// Scope to the public blog listing and its pagination, not arbitrary pages
+// carrying a similarly named query parameter.
+function upsellio_seo_indexing_is_blog_listing_request()
+{
+    $path = (string) wp_parse_url($_SERVER["REQUEST_URI"] ?? "", PHP_URL_PATH);
+    $blog = function_exists("upsellio_get_blog_index_url") ? upsellio_get_blog_index_url() : "";
+    $base = rtrim((string) wp_parse_url($blog ?: home_url("/blog/"), PHP_URL_PATH), "/");
+    return $base !== "" && (bool) preg_match("~^" . preg_quote($base, "~") . "(?:/page/[1-9][0-9]*)?/?$~D", $path);
+}
+
 function upsellio_seo_indexing_override_robots_meta_for_blog_filters($robots)
 {
-    if (!(is_home() || is_page_template("ups-blog-core.php") || (is_search() && strpos((string) wp_parse_url($_SERVER["REQUEST_URI"] ?? "", PHP_URL_PATH), "/blog/") === 0))) {
+    if (!upsellio_seo_indexing_is_blog_listing_request()) {
         return $robots;
     }
     if (!upsellio_seo_indexing_request_has_blog_filter_params()) {
@@ -213,7 +223,7 @@ add_filter("rank_math/frontend/robots", "upsellio_seo_indexing_override_robots_m
 // Core wp_robots expects boolean directives, unlike Rank Math's keyed values.
 function upsellio_seo_indexing_wp_robots_for_blog_filters($robots)
 {
-    if (!(is_home() || is_page_template("ups-blog-core.php") || (is_search() && strpos((string) wp_parse_url($_SERVER["REQUEST_URI"] ?? "", PHP_URL_PATH), "/blog/") === 0)) ||
+    if (!upsellio_seo_indexing_is_blog_listing_request() ||
         !upsellio_seo_indexing_request_has_blog_filter_params()) {
         return $robots;
     }
@@ -234,3 +244,43 @@ function upsellio_seo_indexing_noindex_feeds()
     header("X-Robots-Tag: noindex, follow", true);
 }
 add_action("template_redirect", "upsellio_seo_indexing_noindex_feeds", 1);
+
+// Normalize historical blog search URLs before WordPress interprets "s" as a
+// global search. Preserve all unrelated query parameters (including attribution).
+function upsellio_seo_indexing_normalize_blog_filters()
+{
+    if (!upsellio_seo_indexing_is_routable_request() || !upsellio_seo_indexing_is_blog_listing_request()) {
+        return;
+    }
+    $args = wp_unslash($_GET);
+    if (!array_key_exists("s", $args) && !array_key_exists("tag", $args)) {
+        return;
+    }
+    foreach (["s", "tag", "blog_search", "category", "tags"] as $key) {
+        if (isset($args[$key]) && !is_string($args[$key])) {
+            return;
+        }
+    }
+    if (isset($args["s"]) && empty($args["blog_search"])) {
+        $args["blog_search"] = sanitize_text_field($args["s"]);
+    }
+    if (isset($args["tag"]) && empty($args["tags"])) {
+        $args["tags"] = sanitize_title($args["tag"]);
+    }
+    unset($args["s"], $args["tag"]);
+    foreach (["category", "tags", "blog_search"] as $key) {
+        if (isset($args[$key]) && $args[$key] === "") {
+            unset($args[$key]);
+        }
+    }
+    $path = (string) wp_parse_url($_SERVER["REQUEST_URI"] ?? "", PHP_URL_PATH);
+    $home_path = rtrim((string) wp_parse_url(home_url("/"), PHP_URL_PATH), "/");
+    $relative = substr($path, strlen($home_path));
+    $target = home_url($relative);
+    if ($args) {
+        $target = add_query_arg($args, $target);
+    }
+    wp_safe_redirect($target, 301);
+    exit;
+}
+add_action("template_redirect", "upsellio_seo_indexing_normalize_blog_filters", 0);
