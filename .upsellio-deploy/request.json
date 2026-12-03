@@ -1,12 +1,1 @@
-{
-  "schema": 1,
-  "request_id": "home-about-portrait-20261203-c9f18872",
-  "commit": "c9f18872fe5dbc4f56d17c47625bb9c750c17630",
-  "files": [
-    {
-      "path": "front-page.php",
-      "before": "bd98612acfc5194429f6a6cf8a7923c84cdf57926d8cb4ec5373cabbfd484c35",
-      "after": "cc00a88106a2510070591a2bb6391b7984f651dc87d1051e212180ccebe6e51d"
-    }
-  ]
-}
+{"schema":1,"action":"idle"}
