@@ -1,1 +1,12 @@
-{"schema":1,"action":"idle"}
+{
+  "schema": 1,
+  "request_id": "v3-root-fix-20261203-d53c0ab",
+  "commit": "d53c0abcce6deba98c4e06333c2f36025ace1ae3",
+  "files": [
+    {
+      "path": "inc/technical-seo.php",
+      "before": "c9efa5b965a04564b3e98960691f3b6ea604c66d50daf43b03acdad7bebd65b7",
+      "after": "36d770f9f087e4ada4cf79533f441dac72ee9bd237baa89eb6e21de6b0cc7506"
+    }
+  ]
+}
