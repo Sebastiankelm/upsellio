@@ -180,7 +180,7 @@ add_action("template_redirect", "upsellio_seo_redirect_legacy_content_alias", 1)
 
 function upsellio_seo_indexing_blog_filter_params()
 {
-    return ["s", "blog_search", "category", "tags", "tag"];
+    return ["s", "blog_search", "category", "tags", "tag", "filter_category", "filter_tags"];
 }
 
 function upsellio_seo_indexing_request_has_blog_filter_params()
@@ -253,10 +253,8 @@ function upsellio_seo_indexing_normalize_blog_filters()
         return;
     }
     $args = wp_unslash($_GET);
-    if (!array_key_exists("s", $args) && !array_key_exists("tag", $args)) {
-        return;
-    }
-    foreach (["s", "tag", "blog_search", "category", "tags"] as $key) {
+    $original = $args;
+    foreach (["s", "tag", "blog_search", "category", "tags", "filter_category", "filter_tags", "paged"] as $key) {
         if (isset($args[$key]) && !is_string($args[$key])) {
             return;
         }
@@ -268,10 +266,25 @@ function upsellio_seo_indexing_normalize_blog_filters()
         $args["tags"] = sanitize_title($args["tag"]);
     }
     unset($args["s"], $args["tag"]);
-    foreach (["category", "tags", "blog_search"] as $key) {
-        if (isset($args[$key]) && $args[$key] === "") {
+    $submitted_filter = array_key_exists("filter_category", $args) || array_key_exists("filter_tags", $args);
+    foreach (["filter_category" => "category", "filter_tags" => "tags"] as $button => $key) {
+        if (array_key_exists($button, $args)) {
+            $args[$key] = $key === "tags"
+                ? implode(",", upsellio_parse_tag_filters($args[$button]))
+                : sanitize_title($args[$button]);
+            unset($args[$button]);
+        }
+    }
+    if ($submitted_filter) {
+        unset($args["paged"]);
+    }
+    foreach (["category", "tags", "blog_search", "paged"] as $key) {
+        if (isset($args[$key]) && ($args[$key] === "" || ($key === "paged" && $args[$key] === "1"))) {
             unset($args[$key]);
         }
+    }
+    if ($args === $original) {
+        return;
     }
     $path = (string) wp_parse_url($_SERVER["REQUEST_URI"] ?? "", PHP_URL_PATH);
     $home_path = rtrim((string) wp_parse_url(home_url("/"), PHP_URL_PATH), "/");
@@ -280,7 +293,7 @@ function upsellio_seo_indexing_normalize_blog_filters()
     if ($args) {
         $target = add_query_arg($args, $target);
     }
-    wp_safe_redirect($target, 301);
+    wp_safe_redirect($target, $submitted_filter ? 303 : 301);
     exit;
 }
 add_action("template_redirect", "upsellio_seo_indexing_normalize_blog_filters", 0);
