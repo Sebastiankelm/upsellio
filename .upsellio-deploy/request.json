@@ -1,12 +1,1 @@
-{
-  "schema": 1,
-  "request_id": "blog-reading-width-20261203-cd8f14fb",
-  "commit": "cd8f14fbf771e8f21a8829fa3826b2c2e411e462",
-  "files": [
-    {
-      "path": "single.php",
-      "before": "cc9cceccfcb3af57d583fce567274ba0a80e7f682b9069507a6e812cd63ea0a4",
-      "after": "46ccfe24647da6cf19eb0f9ce4cb03a250f850aa48042d9ad665318b81f37113"
-    }
-  ]
-}
+{"schema":1,"action":"idle"}
