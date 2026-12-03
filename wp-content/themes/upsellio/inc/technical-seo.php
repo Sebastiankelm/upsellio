@@ -941,3 +941,59 @@ UPSELLIO_EDITORIAL_JS
     }
 }
 add_action("wp_enqueue_scripts", "upsellio_public_editorial_assets", 100);
+
+
+/**
+ * The legacy root 404/template guard marks the marketing homepage is_home=true.
+ * Restore the actual static page context after each guard, before v3 selects
+ * its template and before SEO plugins derive the canonical and social metadata.
+ * Do not change the blog index, search, feeds, REST or other routed requests.
+ */
+function upsellio_restore_static_front_context($query): void
+{
+    if (!($query instanceof WP_Query) || !$query->is_main_query()
+        || !function_exists("upsellio_is_homepage_request")
+        || !upsellio_is_homepage_request()
+        || get_option("show_on_front") !== "page") {
+        return;
+    }
+    $front_id = (int) get_option("page_on_front");
+    $front = $front_id > 0 ? get_post($front_id) : null;
+    if (!($front instanceof WP_Post) || $front->post_type !== "page"
+        || $front->post_status !== "publish") {
+        return;
+    }
+    $query->is_home = false;
+    $query->is_page = true;
+    $query->is_singular = true;
+    $query->is_posts_page = false;
+    $query->is_404 = false;
+    $query->queried_object = $front;
+    $query->queried_object_id = $front_id;
+    $query->set("page_id", $front_id);
+    // Correct only the unexpected legacy posts query; preserve normal page data.
+    if (!$query->post instanceof WP_Post || (int) $query->post->ID !== $front_id) {
+        $query->posts = [$front];
+        $query->post = $front;
+        $query->post_count = 1;
+        $query->found_posts = 1;
+        $query->max_num_pages = 1;
+        $query->current_post = -1;
+        $GLOBALS["post"] = $front;
+    }
+}
+add_filter("pre_handle_404", static function ($preempt, $query) {
+    upsellio_restore_static_front_context($query);
+    return $preempt;
+}, 2, 2);
+add_filter("template_include", static function ($template) {
+    global $wp_query;
+    upsellio_restore_static_front_context($wp_query);
+    return $template;
+}, 2);
+
+add_filter("rank_math/frontend/canonical", static function ($canonical) {
+    return function_exists("upsellio_is_homepage_request")
+        && upsellio_is_homepage_request() && is_front_page()
+        ? home_url("/") : $canonical;
+}, 99);
