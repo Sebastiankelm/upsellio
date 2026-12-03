@@ -1,17 +1,1 @@
-{
-  "schema": 1,
-  "request_id": "gsc-blog-facets-20261203-c2e67b2",
-  "commit": "c2e67b2eb6d247c803c8a0f4d14af0efc37caec8",
-  "files": [
-    {
-      "path": "home.php",
-      "before": "726c3d6a042a7f6068560946e120c725e17fd7ae5832653ff02234c6e613bed9",
-      "after": "9eb5630bec5d78b1a7948b767ee8e45ce234e5878fd4398366043f75c2a976de"
-    },
-    {
-      "path": "inc/seo-indexing-fixes.php",
-      "before": "5b3073589873a17d20c657c00feb87834d008a3f229ff1dcee91f61055c39ea0",
-      "after": "2f6826d0c8be378dc8c65f6751ffa2898d5e05e04cd22e1149521e19dd76e801"
-    }
-  ]
-}
+{"schema":1,"action":"idle"}
