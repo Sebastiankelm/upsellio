@@ -16,7 +16,7 @@ EXTS = {".php", ".js", ".css", ".json", ".md", ".py", ".yml", ".yaml", ".cjs", "
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--details", action="store_true", help="Print all review candidates")
-    parser.add_argument("--check-manual-cli", action="store_true", help="Require early CLI guards in root OAuth diagnostics")
+    parser.add_argument("--check-manual-cli", action="store_true", help="Require root CLI guards and reject unguarded diagnostic scripts")
     args = parser.parse_args()
     paths = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z"]).decode("utf-8").split("\0")
     sources = {}
@@ -79,6 +79,9 @@ def main():
         missing = [p for p in root_tests if not re.search(r"PHP_SAPI\s*!==\s*['\"]cli['\"]", sources[p][:400])]
         if missing:
             print("MISSING ROOT CLI GUARDS", ", ".join(missing), file=sys.stderr)
+            return 1
+        if unguarded:
+            print("UNREVIEWED TOOL GUARDS", ", ".join(unguarded), file=sys.stderr)
             return 1
     return 0
 
