@@ -1,4 +1,10 @@
 <?php
+// Manual diagnostics must never execute from a web request.
+if (PHP_SAPI !== 'cli' || !defined('WP_CLI') || !WP_CLI) {
+    if (PHP_SAPI !== 'cli') { http_response_code(404); }
+    exit(1);
+}
+
 /**
  * Test OAuth callback handler (logged in).
  * wp eval-file wp-content/themes/upsellio/tools/test-oauth-callback.php
