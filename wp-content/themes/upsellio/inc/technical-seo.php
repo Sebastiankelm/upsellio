@@ -786,6 +786,98 @@ function upsellio_public_copy_normalize_html(string $html): string
     return $processor->get_updated_html();
 }
 
+/**
+ * The production v3 views can render their own navigation and pricing markup.
+ * Enhance only the public homepage pricing link; leave service-local pricing,
+ * form handlers, CRM and tracking listeners intact.
+ */
+function upsellio_public_pricing_navigation_js(): string
+{
+    return <<<'UPSELLIO_PRICING_JS'
+(function () {
+    function initPricing() {
+        const home = new URL("/", location.origin);
+        home.hash = "cennik";
+        const isHome = location.pathname === home.pathname;
+        const clean = text => text.replace(/\s+/g, " ").trim();
+        const heading = isHome ? Array.from(document.querySelectorAll("h2")).find(
+            h => clean(h.textContent) === "Znasz cenę, zanim zadzwonisz"
+        ) : null;
+        const section = heading && (heading.closest("section") || heading);
+        let target = null;
+        if (section) {
+            const existing = document.getElementById("cennik");
+            if (existing && (section.contains(existing) || existing.contains(heading))) {
+                target = existing;
+            } else {
+                target = section;
+                if (!existing) {
+                    if (!section.id) section.id = "cennik";
+                    else if (!heading.id) heading.id = "cennik";
+                    else {
+                        const anchor = document.createElement("span");
+                        anchor.id = "cennik";
+                        anchor.setAttribute("aria-hidden", "true");
+                        heading.before(anchor);
+                    }
+                }
+            }
+        }
+        const links = Array.from(document.querySelectorAll("header a[href],nav a[href],footer a[href]"));
+        links.forEach(link => {
+            if (clean(link.textContent).replace(/\s*→$/, "") !== "Cennik") return;
+            let url;
+            try { url = new URL(link.getAttribute("href"), location.href); } catch (_) { return; }
+            if (url.origin !== home.origin) return;
+            const root = url.pathname === home.pathname;
+            const localHash = url.pathname === location.pathname && url.hash === "#cennik";
+            if (!root && !localHash) return;
+            if (url.hash && url.hash !== "#cennik") return;
+            link.href = home.href;
+            link.dataset.upsellioHomePricing = "1";
+        });
+        if (!target) return;
+        function scrollPricing() {
+            if (location.hash !== "#cennik") return;
+            let offset = 16;
+            document.querySelectorAll("header, #wpadminbar").forEach(header => {
+                const style = getComputedStyle(header);
+                const rect = header.getBoundingClientRect();
+                if (rect.height > 0 && rect.height < innerHeight / 2 &&
+                    (style.position === "sticky" || style.position === "fixed")) {
+                    offset = Math.max(offset, rect.height + Math.max(0, parseFloat(style.top) || 0) + 16);
+                }
+            });
+            const previous = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+            target.style.scrollMarginTop = Math.max(previous, offset) + "px";
+            target.scrollIntoView({block:"start",behavior:"auto"});
+        }
+        if (location.hash === "#cennik") requestAnimationFrame(scrollPricing);
+        window.addEventListener("hashchange", scrollPricing);
+        document.addEventListener("click", event => {
+            const link = event.target.closest && event.target.closest("a[data-upsellio-home-pricing]");
+            if (link && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+                requestAnimationFrame(scrollPricing);
+            }
+        });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPricing, {once:true});
+    else initPricing();
+})();
+UPSELLIO_PRICING_JS;
+}
+
+function upsellio_public_pricing_navigation_html(string $html): string
+{
+    if (stripos($html, "</body>") === false || strpos($html, 'id="upsellio-pricing-navigation"') !== false) {
+        return $html;
+    }
+    $pos = strripos($html, "</body>");
+    return substr($html, 0, $pos)
+        . '<script id="upsellio-pricing-navigation">' . upsellio_public_pricing_navigation_js() . '</script>'
+        . substr($html, $pos);
+}
+
 function upsellio_public_copy_output(string $html, int $phase): string
 {
     // Do not touch partial output, non-HTML responses or downloads.
@@ -798,7 +890,7 @@ function upsellio_public_copy_output(string $html, int $phase): string
             return $html;
         }
     }
-    return upsellio_public_copy_normalize_html($html);
+    return upsellio_public_pricing_navigation_html(upsellio_public_copy_normalize_html($html));
 }
 
 function upsellio_public_copy_template($template)
