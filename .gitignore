@@ -9,3 +9,17 @@ auth.py
 # Deploy archives & local dev cache
 *.tgz
 .npm-cache/
+
+# Generated output, dependency caches and local worktrees
+node_modules/
+.cache/
+.lighthouseci/
+/reports/
+/worktrees/
+/.worktrees/
+__pycache__/
+*.py[cod]
+/.env
+.env.*
+!.env.example
+/blog-fix.php
