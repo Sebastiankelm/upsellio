@@ -36,6 +36,9 @@ jobs:
           php -n tests/seo-indexability-contract.php
           php -n tests/public-editorial-contract.php /tmp/upsellio-public-editorial.js
           php -n tests/blog-reading-contract.php
+          php -n -l wp-content/themes/upsellio/inc/crm-app/core.php
+          php -n tests/web-lead-center-contract.php /tmp/upsellio-web-forms.js
+          node --check /tmp/upsellio-web-forms.js
           node --check /tmp/upsellio-public-editorial.js
           bash tests/production-deploy-contract.sh
       - name: Lint public theme
