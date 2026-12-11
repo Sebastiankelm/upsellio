@@ -889,7 +889,7 @@ function upsellio_web_enquiry_snapshot($check, $lead_id, $meta_key, $meta_value,
         if ($duplicates) return $check;
     }
     $ua = is_string($meta_value) ? $meta_value : "";
-    $device = $ua === "" ? "Nieznane" : (preg_match("/iPad|Tablet|Android(?!.*Mobile)/i", $ua) ? "Tablet" :
+    $device = $ua === "" ? "Nieznane" : ((preg_match("/iPad|Tablet/i", $ua) || (preg_match("/Android/i", $ua) && !preg_match("/Mobile/i", $ua))) ? "Tablet" :
         (preg_match("/Mobile|iPhone|Android/i", $ua) ? "Telefon" : "Desktop"));
     $ref = (string) get_post_meta($lead_id, "_upsellio_lead_referrer", true);
     $landing = (string) get_post_meta($lead_id, "_upsellio_lead_landing_url", true);
