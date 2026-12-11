@@ -26,11 +26,22 @@ jobs:
           echo "::add-mask::$auth"
           git -c "http.extraHeader=Authorization: Basic $auth" fetch --no-tags --no-recurse-submodules origin "$GITHUB_SHA"
           git -c submodule.recurse=false checkout --detach "$GITHUB_SHA"
+          if ! git diff --quiet HEAD^1 HEAD -- docs/production-baseline.json; then
+            python3 -c 'import json,re; print("\n".join(x for x in json.load(open("docs/production-baseline.json")).get("candidate_revisions",[]) if re.fullmatch("[0-9a-f]{40}",x)))' > /tmp/upsellio-audit-refs
+            while IFS= read -r ref; do
+              [ -n "$ref" ] || continue
+              if ! git cat-file -e "$ref^{commit}" 2>/dev/null; then
+                git -c "http.extraHeader=Authorization: Basic $auth" fetch --no-tags --no-recurse-submodules origin "$ref" || echo "::warning::Historical candidate unavailable: $ref"
+              fi
+            done < /tmp/upsellio-audit-refs
+            python3 tools/audit-production.py --history
+          fi
           unset auth TOKEN
       - name: Validate deployment tooling and callback contract
         run: |
           set -eu
-          python3 -m py_compile tools/deploy/build-release.py
+          python3 -m py_compile tools/deploy/build-release.py tools/audit-production.py
+          python3 tools/audit-production.py --check-hygiene
           php -n -l tools/deploy/apply-release.php
           php -n tests/mobile-callback-contract.php
           php -n tests/seo-indexability-contract.php

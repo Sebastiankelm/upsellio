@@ -199,19 +199,19 @@ More scripts in `wp-content/themes/upsellio/tools/` — sync, OAuth debug, GA4/G
 
 ## Production deployment
 
-Hosting: **cyber_Folks** — `upsellio.pl` → `~/domains/upsellio.pl/public_html/`
+The production default is the authenticated WordPress DevOps Bridge. GitHub CI validates changes; passing CI or merging a PR does not by itself deploy the site. See [production CI/CD](docs/production-cicd.md).
 
-Deploy changed theme files via SCP/rsync to:
+Before publishing a manifest, compare the live allowlisted SHA-256 inventory with the exact source revision. Stop on unexplained drift. Legacy SSH is a manual fallback only.
 
-```
-domains/upsellio.pl/public_html/wp-content/themes/upsellio/
-```
+## Repository hygiene
 
-After deploy, re-aggregate affected clients:
+Keep generated browser reports, dependency caches and local worktrees outside the tracked source tree. Run:
 
 ```bash
-wp eval-file wp-content/themes/upsellio/tools/audit-sync-wtapes-full-prod.php
+python3 tools/audit-production.py --check-hygiene
 ```
+
+The checked-in [production baseline](docs/production-baseline.json) is a dated audit snapshot, not a live health check or deployment authorization. See [maintenance and worktree policy](docs/maintenance.md) for drift reconciliation and legacy-component retirement.
 
 ---
 
