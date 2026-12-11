@@ -58,5 +58,11 @@ check(strpos($css,".up-editorial-scroll")!==false && strpos($css,".up-faq-disclo
 check(strpos($css,".faq-item.open .faq-a{max-height:none")!==false,"Legacy FAQ answers do not clip");
 check(strpos($city,"Potrzebujesz planu działań dla")===false && strpos($city,"Formularz kontaktowy dla")===false,"No malformed city inflections");
 check(strpos($js,"table.closest")!==false && strpos($js,"revealFaq")!==false,"Progressive enhancement");
-if (isset($argv[1])) { file_put_contents($argv[1],$js); }
+$sample='<html><body><h2>Znasz cenę, zanim zadzwonisz</h2></body></html>';
+$enhanced=upsellio_public_pricing_navigation_html($sample);
+check(strpos($enhanced,'id="upsellio-pricing-navigation"')!==false,"Pricing script on public HTML");
+check(upsellio_public_pricing_navigation_html($enhanced)===$enhanced,"Pricing script idempotence");
+check(upsellio_public_pricing_navigation_html('<div>fragment</div>')==='<div>fragment</div>',"No pricing script on HTML fragment");
+check(strpos(upsellio_public_pricing_navigation_js(),'home.hash = "cennik"')!==false,"Homepage pricing hash");
+if (isset($argv[1])) { file_put_contents($argv[1],$js . "\n" . upsellio_public_pricing_navigation_js()); }
 echo "Public editorial scope and FAQ/table contracts passed\n";
