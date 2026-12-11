@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "baseline_revision": "64af9b69bc693fe701f3d8ce04c06c99123f307c",
+  "audit_run": "https://github.com/Sebastiankelm/upsellio/actions/runs/48731880417",
+  "recovered": [
+    {
+      "path": "assets/css/crm-redesign.css",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "assets/css/upsellio.css",
+      "revision": "6a8ca3feb065c1c26d6726b5a7cd345d80fdefad",
+      "byte_mode": "match"
+    },
+    {
+      "path": "assets/js/upsellio-ui.js",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "CRLF"
+    },
+    {
+      "path": "assets/js/upsellio.js",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "CRLF"
+    },
+    {
+      "path": "inc/ai-cost-tracker.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/anthropic-offer-ai.php",
+      "revision": "598211dfaded3982560940be653f9d64fde92987",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/automation-suite.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/client-audit-intelligence.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/client-audit-oauth.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/client-audit-sync.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/actions.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/ajax-audit.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/assets/js/audit.js",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/dashboard-data.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/nav-config.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/partials/crm-analytics-tabs.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/partials/crm-audit-context.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/partials/crm-audit-profile-switcher.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/partials/crm-sidebar.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/research-view.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-marketing.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-paid.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-roas.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-sales.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-seo.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-today.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-traffic.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/views/client-audit-clients.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/views/client-audit-command-center.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/views/client-audit-dashboard.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/crm-app/views/insights-hub.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/followups.php",
+      "revision": "598211dfaded3982560940be653f9d64fde92987",
+      "byte_mode": "match"
+    },
+    {
+      "path": "inc/sales-engine.php",
+      "revision": "598211dfaded3982560940be653f9d64fde92987",
+      "byte_mode": "match"
+    }
+  ],
+  "unresolved": [
+    "header.php",
+    "inc/crm-app/render.php",
+    "inc/offer-landing.php",
+    "inc/offers.php"
+  ],
+  "scope": "Reference source reconciliation only; compare candidate against reviewed main before merging; no server changes."
+}
