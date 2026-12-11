@@ -42,6 +42,8 @@ jobs:
           set -eu
           python3 -m py_compile tools/deploy/build-release.py tools/audit-production.py
           python3 tools/audit-production.py --check-hygiene
+          python3 tools/audit-legacy.py --check-manual-cli --details
+          for file in tools/test-*.php; do php -n -l "$file"; done
           php -n -l tools/deploy/apply-release.php
           php -n tests/mobile-callback-contract.php
           php -n tests/seo-indexability-contract.php
@@ -49,6 +51,9 @@ jobs:
           php -n tests/blog-reading-contract.php
           php -n -l wp-content/themes/upsellio/inc/crm-app/core.php
           php -n tests/web-lead-center-contract.php /tmp/upsellio-web-forms.js
+          php -n tests/crm-regression-smoke.php
+          node tests/crm-research-regression.cjs
+          node --check wp-content/themes/upsellio/inc/crm-app/assets/js/audit.js
           node --check /tmp/upsellio-web-forms.js
           node --check /tmp/upsellio-public-editorial.js
           bash tests/production-deploy-contract.sh
