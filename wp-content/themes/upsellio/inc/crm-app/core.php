@@ -1187,3 +1187,248 @@ function upsellio_web_microform_handle(): void
 }
 add_action("wp_ajax_upsellio_web_microform","upsellio_web_microform_handle");
 add_action("wp_ajax_nopriv_upsellio_web_microform","upsellio_web_microform_handle");
+
+
+/** Progressive enhancement only for recognisable public v3 short CTAs. */
+function upsellio_web_microform_script(): string
+{
+    $config = wp_json_encode(["ajax"=>admin_url("admin-ajax.php"),"privacy"=>home_url("/polityka-prywatnosci/")], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+    return "window.upsellioWebFormConfig=" . $config . ";\n" . <<<'UPSELLIO_WEB_FORMS_JS'
+(function () {
+    "use strict";
+    const config = window.upsellioWebFormConfig;
+    if (!config || !config.ajax) return;
+    const clean = s => String(s || "").replace(/\s+/g," ").trim().toLowerCase();
+    const text = el => clean(el && el.textContent);
+    const path = location.pathname;
+    const isContact = /^\/kontakt\/?$/.test(path);
+    const profile = {
+        home: {origin:"v3-hero-url",form:"hero_url",service:"unknown",type:"home"},
+        google: {origin:"v3-google-audit",form:"audyt_frazy",service:"google_ads",type:"service_google"},
+        meta: {origin:"v3-meta-audit",form:"ocena_profilu",service:"meta_ads",type:"service_meta"},
+        www: {origin:"v3-website-audit",form:"ocena_strony",service:"www",type:"service_www"}
+    };
+    function consent() {
+        try {
+            if (window.Cookiebot && Cookiebot.consent) return !!(Cookiebot.consent.statistics || Cookiebot.consent.marketing);
+            if (window.upsellioCookie) return !!(window.upsellioCookie.statistics || window.upsellioCookie.marketing);
+            const raw = document.cookie.split("; ").find(s=>s.startsWith("upsellio_consent="));
+            if (raw) {
+                const c = JSON.parse(decodeURIComponent(raw.slice(raw.indexOf("=")+1)));
+                return c.analytics === true || c.statistics === true || c.marketing === true;
+            }
+        } catch (_) {}
+        return false;
+    }
+    const utms = ["utm_source","utm_medium","utm_campaign","utm_content","utm_term"];
+    function attribution() {
+        const out = {landing_url:location.origin+location.pathname,referrer:""};
+        // Do not access optional browser storage without consent.
+        if (!consent()) return out;
+        try {
+            const ref = document.referrer && new URL(document.referrer);
+            if (ref && ref.origin !== location.origin) out.referrer=ref.origin+"/";
+            const key = "upsellioWebFormAttributionV1";
+            const saved = JSON.parse(sessionStorage.getItem(key) || "null");
+            if (saved && typeof saved==="object") {
+                if (typeof saved.landing_url==="string") out.landing_url=saved.landing_url;
+                if (typeof saved.referrer==="string") out.referrer=saved.referrer;
+                utms.forEach(k=>{if(typeof saved[k]==="string") out[k]=saved[k]});
+            }
+            const params = new URLSearchParams(location.search);
+            utms.forEach(k=>{if(params.has(k))out[k]=params.get(k).slice(0,250)});
+            sessionStorage.setItem(key,JSON.stringify(out));
+        } catch (_) {}
+        return out;
+    }
+    function track(event,p,extra={}) {
+        if (!consent()) return;
+        try {
+            (window.dataLayer=window.dataLayer||[]).push(Object.assign({
+                event, page_type:p.type, service:p.service, form_name:p.form,
+                form_origin:p.origin, section_id:p.form, cta_location:p===profile.home?"hero":"section",
+                layout:matchMedia("(max-width:767px)").matches?"mobile":"desktop"
+            },extra));
+        } catch (_) {}
+    }
+    function kind(input) {
+        const label = input.id ? Array.from(document.querySelectorAll("label")).find(l=>l.htmlFor===input.id) : null;
+        const hint = clean([input.id,input.placeholder,input.getAttribute("aria-label"),label && label.textContent].join(" "));
+        if (/ma-q|fraza|fraz[ęy]|słow[oó] kluczow|świece sojowe/.test(hint) && /google-ads/.test(path)) return profile.google;
+        if (!/mh-url|mw-url|adres (twojej |twojego )?(strony|sklepu|profilu)|wpisz (link|adres)|twojsklep\.pl|twojafirma\.pl|link do (profilu|instagram|facebook)|adres www/.test(hint)) return null;
+        if (/meta-ads/.test(path)) return profile.meta;
+        if (/tworzenie-stron|strony-internetowe|sklep/.test(path)) return profile.www;
+        if (path==="/") return profile.home;
+        // A URL audit on a different public page retains its own source path.
+        return profile.www;
+    }
+    const cta = el => /^(sprawdź za darmo|sprawdzę ją za darmo|oceń moją stronę|sprawdź (mój|moją|twój|twoją) (profil|stronę|sklep)|sprawdź profil|sprawdź moją stronę)(\s*[→›»])?$/.test(text(el));
+    function findShell(input) {
+        const form=input.closest("form");
+        if(form && Array.from(form.querySelectorAll("input:not([type=hidden]),textarea,select")).some(x=>x!==input && !["lead_website","lead_company_url"].includes(x.name)))return null;
+        let root=input.parentElement;
+        for(let i=0;root && i<5;i++,root=root.parentElement) {
+            if(root.matches("body,main,html,section") || root.closest("header,nav,footer,#wpadminbar"))break;
+            if(Array.from(root.querySelectorAll("input:not([type=hidden]),textarea,select")).some(x=>x!==input&&!["lead_website","lead_company_url"].includes(x.name)))break;
+            const actions=Array.from(root.querySelectorAll("button,a")).filter(cta);
+            if(actions.length===1)return {root,button:actions[0],form};
+        }
+        return null;
+    }
+    let serial=0;
+    function enhance(input) {
+        if(input.dataset.upsWebEnhanced)return;
+        const p=kind(input),shell=p && findShell(input);
+        if(!shell)return;
+        input.dataset.upsWebEnhanced="1";
+        const id="ups-web-"+(++serial);
+        const box=document.createElement("div");
+        box.className="ups-web-extra";box.hidden=true;
+        const field=(label,type,name,placeholder,required)=>{
+            const wrap=document.createElement("label");
+            wrap.className="ups-web-label";wrap.textContent=label;
+            const el=document.createElement("input");
+            el.id=id+"-"+name;el.type=type;el.name=name;el.placeholder=placeholder;el.required=required;
+            el.autocomplete=type==="email"?"email":"tel";
+            el.maxLength=type==="email"?254:40;
+            wrap.append(el);box.append(wrap);return el;
+        };
+        const email=field("Adres e-mail *","email","email","twoj@email.pl",true);
+        const phone=field("Telefon (opcjonalnie)","tel","phone","+48 600 000 000",false);
+        const label=document.createElement("label");label.className="ups-web-consent";
+        const agreed=document.createElement("input");agreed.type="checkbox";agreed.required=true;
+        const copy=document.createElement("span");copy.append("Zgadzam się na kontakt w sprawie diagnozy. ");
+        const privacy=document.createElement("a");privacy.href=config.privacy;privacy.textContent="Polityka prywatności";
+        copy.append(privacy);label.append(agreed,copy);box.append(label);
+        const trap=document.createElement("input");trap.type="text";trap.name="lead_website";
+        trap.tabIndex=-1;trap.autocomplete="off";trap.setAttribute("aria-hidden","true");trap.className="ups-web-trap";box.append(trap);
+        const message=document.createElement("p");message.className="ups-web-message";message.setAttribute("role","status");message.setAttribute("aria-live","polite");message.hidden=true;box.append(message);
+        // Keep the existing desktop pill or mobile button intact visually. The
+        // new fields occupy the row below a pill, or precede a separate CTA.
+        const old=shell.button;
+        const separate=old.parentElement===shell.root && input.parentElement!==shell.root && !input.parentElement.contains(old);
+        if(separate)old.before(box);
+        else if(shell.form && shell.root===shell.form) shell.root.append(box);
+        else shell.root.after(box);
+        const button=document.createElement("button");
+        Array.from(old.attributes).forEach(a=>{if(!/^(href|type|target|rel|on.*|formaction|name|value)$/i.test(a.name))button.setAttribute(a.name,a.value)});
+        button.type="button";button.innerHTML=old.innerHTML;old.replaceWith(button);
+        let started=false,busy=false,completed=false;
+        function reveal() {
+            if(completed)return;
+            box.hidden=input.value.trim()==="";
+            if(!box.hidden && !started){started=true;track("form_start",p);track("form_step",p,{form_step:2})}
+        }
+        input.addEventListener("input",reveal);
+        input.addEventListener("change",reveal);
+        const fail=(msg,code)=>{
+            message.hidden=false;message.textContent=msg;message.dataset.error="1";
+            track("form_error",p,{error:code});
+        };
+        async function send() {
+            if(busy||completed)return;
+            reveal();
+            if(box.hidden){input.focus();return}
+            const subject=input.value.trim();
+            if(p!==profile.google){
+                try {const u=new URL(/^https?:\/\//i.test(subject)?subject:"https://"+subject);
+                    if(!["https:","http:"].includes(u.protocol)||!u.hostname.includes(".")||u.username||u.password)throw Error();
+                } catch (_){fail("Wpisz poprawny adres strony lub profilu.","url");input.focus();return}
+            }
+            if(!email.reportValidity()){track("form_error",p,{error:"email"});return}
+            if(phone.value.trim() && !/^\+?[0-9 ()-]{9,24}$/.test(phone.value.trim())){fail("Sprawdź numer telefonu lub pozostaw pole puste.","phone");phone.focus();return}
+            if(!agreed.reportValidity()){track("form_error",p,{error:"consent"});return}
+            busy=true;button.disabled=true;button.setAttribute("aria-busy","true");message.hidden=false;message.textContent="Wysyłanie zgłoszenia…";delete message.dataset.error;
+            const post=async data=>{
+                const response=await fetch(config.ajax,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:new URLSearchParams(data)});
+                const json=await response.json();
+                if(!response.ok||!json.success)throw Error(json.data && json.data.message || "Nie udało się wysłać zgłoszenia. Spróbuj ponownie.");
+                return json.data;
+            };
+            try{
+                const nonce=await post({action:"upsellio_refresh_lead_form_nonce"});
+                if(!nonce.nonce)throw Error("Nie udało się potwierdzić sesji.");
+                const result=await post(Object.assign(attribution(),{action:"upsellio_web_microform",nonce:nonce.nonce,origin:p.origin,subject,email:email.value.trim(),phone:phone.value.trim(),consent:"1",lead_website:trap.value}));
+                completed=true;message.textContent=result.message || "Dziękuję za zgłoszenie.";delete message.dataset.error;
+                [input,email,phone,agreed].forEach(el=>el.disabled=true);
+                if(result.track && result.event_id)track("generate_lead",p,{lead_type:"form",lead_id:result.event_id,event_id:result.event_id,currency:"PLN"});
+            }catch(err){fail(err.message||"Nie udało się wysłać zgłoszenia.","submit")}
+            finally{busy=false;button.disabled=completed;button.removeAttribute("aria-busy")}
+        }
+        button.addEventListener("click",e=>{e.preventDefault();e.stopImmediatePropagation();send()},true);
+        [input,email,phone].forEach(el=>el.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.stopImmediatePropagation();send()}},true));
+        if(shell.form)shell.form.addEventListener("submit",e=>{e.preventDefault();e.stopImmediatePropagation();send()},true);
+        reveal();
+    }
+    const groups={
+        google:{goals:["Pozyskiwanie zapytań i telefonów","Sprzedaż w sklepie internetowym","Uruchomienie Google Ads","Optymalizacja istniejącej kampanii","Audyt konta i pomiar konwersji"],budget:["Do 2 000 zł/mies.","2 000–5 000 zł/mies.","5 000–10 000 zł/mies.","10 000–20 000 zł/mies.","Powyżej 20 000 zł/mies.","Potrzebuję rekomendacji"]},
+        meta:{goals:["Sprzedaż w sklepie internetowym","Pozyskiwanie zapytań","Sprzedaż przez Facebook i Instagram","Uruchomienie Meta Ads","Optymalizacja kampanii i remarketing"],budget:["Do 2 000 zł/mies.","2 000–5 000 zł/mies.","5 000–10 000 zł/mies.","10 000–20 000 zł/mies.","Powyżej 20 000 zł/mies.","Potrzebuję rekomendacji"]},
+        www:{goals:["Nowa strona firmowa","Landing page","Przebudowa istniejącej strony","Poprawa konwersji i UX","Audyt obecnej strony"],budget:["Do 2 500 zł","2 500–5 000 zł","5 000–10 000 zł","Powyżej 10 000 zł","Potrzebuję wyceny"]},
+        shop:{goals:["Nowy sklep WooCommerce","Przebudowa istniejącego sklepu","Migracja sklepu","Integracje i automatyzacja","Poprawa sprzedaży i konwersji"],budget:["Do 5 000 zł","5 000–10 000 zł","10 000–20 000 zł","Powyżej 20 000 zł","Potrzebuję wyceny"]},
+        combined:{goals:["Nowa strona firmowa","Landing page","Nowy sklep WooCommerce","Przebudowa strony lub sklepu","Poprawa konwersji"],budget:["Do 2 500 zł","2 500–5 000 zł","5 000–10 000 zł","Powyżej 10 000 zł","Potrzebuję wyceny"]},
+        unknown:{goals:["Więcej klientów","Więcej zamówień","Niższy koszt pozyskania","Kompleksowa diagnoza"],budget:["Nie wiem – doradź","Budżet do ustalenia"]}
+    };
+    function serviceKey(v) {
+        v=clean(v).replace(/[_-]/g," ");
+        if(/google ads|googleads/.test(v))return "google";
+        if(/meta ads|metaads|facebook|instagram/.test(v))return "meta";
+        if(/stron[ay] (i|lub) sklep/.test(v))return "combined";
+        if(/sklep internetowy|sklep www|woocommerce|^sklep$/.test(v))return "shop";
+        if(/strona internetowa|strona www|strony www|^www$|^strona$/.test(v))return "www";
+        if(/nie wiem|doradź|unknown/.test(v))return "unknown";
+        return "";
+    }
+    function contactOptions() {
+        if(!isContact)return;
+        const root=document.querySelector("#formularz") || Array.from(document.forms).find(f=>f.querySelector('[name="lead_service"],[name="topic"],[name="service"]'));
+        if(!root)return;
+        let chosen="";
+        const previous=new WeakMap();
+        function detect() {
+            const els=root.querySelectorAll('input[type="radio"]:checked,select[name="lead_service"],select[name="topic"],select[name="service"],[aria-pressed="true"],[aria-selected="true"]');
+            for(const el of els){
+                const k=serviceKey(el.tagName==="SELECT"?el.options[el.selectedIndex]?.text:el.value||el.textContent);
+                if(k)return k;
+            }
+            return chosen;
+        }
+        function apply() {
+            const key=detect();
+            if(!key||!groups[key])return;
+            root.querySelectorAll('select[name="lead_goal"],select[name="goal"],select[name="objective"],select[name="lead_budget"],select[name="budget"],select[name="monthly_budget"]').forEach(select=>{
+                if(previous.get(select)===key)return;
+                const form=select.closest("form");
+                const canonical=form && form.querySelector('input[name="action"][value="upsellio_submit_lead"]');
+                const budget=/budget/.test(select.name),labels=groups[key][budget?"budget":"goals"];
+                // Only write new values for the known canonical CRM fields. A
+                // third-party form's option contract is not assumed.
+                if(!canonical&&!/^lead_(goal|budget)$/.test(select.name))return;
+                const old=select.value;
+                const originals=Array.from(select.options);
+                select.replaceChildren(new Option(budget?"Wybierz budżet":"Wybierz cel",""));
+                labels.forEach(label=>{
+                    const same=originals.find(o=>clean(o.text)===clean(label));
+                    select.add(new Option(label,same?same.value:label));
+                });
+                select.value=Array.from(select.options).some(o=>o.value===old)&&!previous.has(select)?old:"";
+                previous.set(select,key);
+            });
+        }
+        root.addEventListener("click",e=>{
+            const el=e.target.closest("button,label,[role=radio],[role=button]");
+            const k=el&&serviceKey(el.value||el.textContent);
+            if(k){chosen=k;queueMicrotask(apply)}
+        });
+        root.addEventListener("change",e=>{const k=serviceKey(e.target.value||"");if(k)chosen=k;apply()});
+        new MutationObserver(apply).observe(root,{childList:true,subtree:true});
+        apply();
+    }
+    function init(){
+        attribution();
+        if(!isContact)document.querySelectorAll('input[type="url"],input[type="text"],input[type="search"],input:not([type])').forEach(enhance);
+        contactOptions();
+    }
+    if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
+UPSELLIO_WEB_FORMS_JS;
+}
