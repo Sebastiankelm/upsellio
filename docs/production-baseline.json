@@ -98,5 +98,13 @@
     "inc/seo-indexing-fixes.php": "2f6826d0c8be378dc8c65f6751ffa2898d5e05e04cd22e1149521e19dd76e801",
     "inc/cities-seed.php": "9aababa117653cda2af4d80b9955df8bfbcd7c93522789f2d5910bdcf21b8672",
     "inc/definitions-seed.php": "9b1d98bbf019b78022a983d6262be0b564de3b5faa3400da3baa4e35c854752f"
-  }
+  },
+  "candidate_revisions": [
+    "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+    "6e1273b03fa8fdda45afbf6e61dd0417b14a3e5b",
+    "598211dfaded3982560940be653f9d64fde92987",
+    "7645c94b7686cf1a41e00071402560074eb6193e",
+    "4fa500cbf72c8e5d131c595d925a2e63d50921f9",
+    "cdd6ea4bf4f8f5dc541bf89c070b74de9075b808"
+  ]
 }
