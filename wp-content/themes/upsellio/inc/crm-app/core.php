@@ -844,6 +844,9 @@ function upsellio_web_enquiry_register(): void
     ]);
 }
 add_action("init", "upsellio_web_enquiry_register", 30);
+add_action("init", static function () {
+    $GLOBALS["upsellio_web_enquiry_internal"] = function_exists("upsellio_is_internal_tracking_user") && upsellio_is_internal_tracking_user();
+}, 40);
 
 function upsellio_web_enquiry_page_path(string $url, bool $same_site = true): string
 {
@@ -912,6 +915,7 @@ function upsellio_web_enquiry_snapshot($check, $lead_id, $meta_key, $meta_value,
         "_ups_web_bing_click" => $read("msclkid") !== "" ? "1" : "0",
         "_ups_web_device" => $device,
         "_ups_web_score" => $read("score"),
+        "_ups_web_test" => !empty($GLOBALS["upsellio_web_enquiry_internal"]) ? "1" : "0",
     ];
     // The writer temporarily runs as the assigned owner. Mark test traffic
     // later from the canonical lead flag rather than trusting that identity.
@@ -968,8 +972,8 @@ function upsellio_web_enquiry_admin_screen(): void
         return isset($_GET[$key]) && is_string($_GET[$key]) ? sanitize_text_field(wp_unslash($_GET[$key])) : "";
     };
     $days = (int) $param("days");
-    if (!in_array($days, [7, 30, 90, 365], true)) $days = 30;
-    $mode = $param("mode") === "contacts" ? "contacts" : "enquiries";
+    if ($param("days") === "" || !in_array($days, [0, 7, 30, 90, 365], true)) $days = 30;
+    $mode = $param("mode") === "enquiries" ? "enquiries" : "contacts";
     $test = $param("tests") === "1";
     $page = max(1, (int) $param("pg"));
     $filters = ["source" => $param("source"), "form" => $param("form"), "service" => $param("service"), "status" => $param("status")];
@@ -977,7 +981,7 @@ function upsellio_web_enquiry_admin_screen(): void
     $query = new WP_Query([
         "post_type" => $mode === "contacts" ? "lead" : "ups_web_enquiry",
         "post_status" => $mode === "contacts" ? ["publish", "private"] : "private",
-        "date_query" => [["after" => $from, "inclusive" => true]],
+        "date_query" => $days > 0 ? [["after" => $from, "inclusive" => true]] : [],
         "posts_per_page" => 5000, "orderby" => ["date" => "DESC", "ID" => "DESC"],
         "update_post_meta_cache" => true, "update_post_term_cache" => false,
     ]);
@@ -991,12 +995,12 @@ function upsellio_web_enquiry_admin_screen(): void
     if (!is_wp_error($terms)) {
         foreach ($terms as $term) $status_by_id[(int) $term->object_id] = $term->name;
     }
-    $records = []; $options = []; $totals = []; $trend = []; $unique = []; $skipped = 0;
+    $records = []; $options = []; $totals = []; $trend = []; $unique = []; $qualified = []; $won = []; $skipped = 0;
     foreach ($query->posts as $post) {
         $id = (int) $post->ID;
         $lead_id = $mode === "contacts" ? $id : (int) get_post_meta($id, "_ups_web_lead", true);
         if (!$lead_id) continue;
-        $is_test = get_post_meta($lead_id, "_upsellio_lead_internal_tester", true) === "1";
+        $is_test = $mode === "contacts" ? get_post_meta($lead_id, "_upsellio_lead_internal_tester", true) === "1" : get_post_meta($id, "_ups_web_test", true) === "1";
         if (!$test && $is_test) { $skipped++; continue; }
         $get = static function ($key, $legacy = "") use ($id, $mode) {
             return (string) get_post_meta($id, $mode === "contacts" ? "_upsellio_lead_" . ($legacy ?: $key) : "_ups_web_" . $key, true);
@@ -1007,6 +1011,11 @@ function upsellio_web_enquiry_admin_screen(): void
         $form = $get("form", "form_origin") ?: "Nieustalony";
         $service = $get("service") ?: "Nieustalona";
         $status = $status_by_id[$lead_id] ?? "Bez statusu";
+        $crm_id = (int) get_post_meta($lead_id, "_upsellio_synced_crm_lead_id", true);
+        $crm_status = $crm_id > 0 ? (string) get_post_meta($crm_id, "_ups_lead_qualification_status", true) : "";
+        if ($crm_status !== "" && !in_array($status, ["Wygrany","Przegrany"],true)) {
+            $status = ["new"=>"Nowy","contact"=>"Do kontaktu","qualified"=>"Zakwalifikowany","nurturing"=>"Nurturing","converted"=>"Skonwertowany","rejected"=>"Odrzucony"][$crm_status] ?? $status;
+        }
         $values = ["source" => $source, "form" => $form, "service" => $service, "status" => $status];
         foreach ($values as $key => $value) $options[$key][$value] = $value;
         $matches = true;
@@ -1024,6 +1033,8 @@ function upsellio_web_enquiry_admin_screen(): void
             "test" => $is_test,
         ];
         $records[] = $row; $unique[$lead_id] = true;
+        if (in_array($status, ["Zakwalifikowany","Oferta","Wygrany","Skonwertowany"],true)) $qualified[$lead_id] = true;
+        if ($status === "Wygrany") $won[$lead_id] = true;
         $trend[$date] = ($trend[$date] ?? 0) + 1;
         foreach (["source", "form", "service", "status", "page", "landing", "campaign", "device"] as $key) {
             $value = $row[$key] ?: "Nieustalone";
@@ -1046,7 +1057,7 @@ function upsellio_web_enquiry_admin_screen(): void
       <form method="get" action="<?php echo esc_url($url); ?>" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0">
         <input type="hidden" name="page" value="upsellio-web-leads">
         <label>Widok<br><select name="mode"><option value="enquiries" <?php selected($mode, "enquiries"); ?>>Pojedyncze zgłoszenia</option><option value="contacts" <?php selected($mode, "contacts"); ?>>Kontakty historyczne</option></select></label>
-        <label>Okres<br><select name="days"><?php foreach ([7,30,90,365] as $n): ?><option value="<?php echo $n; ?>" <?php selected($days,$n); ?>><?php echo $n; ?> dni</option><?php endforeach; ?></select></label>
+        <label>Okres<br><select name="days"><?php foreach ([0,7,30,90,365] as $n): ?><option value="<?php echo $n; ?>" <?php selected($days,$n); ?>><?php echo $n === 0 ? "Wszystkie" : $n . " dni"; ?></option><?php endforeach; ?></select></label>
         <?php foreach ($filters as $key => $selected): ?>
           <label><?php echo esc_html($names[$key]); ?><br><select name="<?php echo esc_attr($key); ?>"><option value="">Wszystkie</option>
           <?php $values = $options[$key] ?? []; if ($selected !== "") $values[$selected] = $selected; natcasesort($values);
@@ -1060,7 +1071,7 @@ function upsellio_web_enquiry_admin_screen(): void
       <?php if ($mode === "contacts"): ?><p>Kontakty liczone według daty utworzenia. Starsze dane pokazują ostatnią zapisaną atrybucję, a nie historię zgłoszeń.</p>
       <?php else: ?><p>Historia pojedynczych zgłoszeń rozpoczyna się od wdrożenia dziennika. Kliknięcia tel: i mailto: nie są potwierdzonymi zapytaniami.</p><?php endif; ?>
       <div style="display:flex;gap:16px;flex-wrap:wrap;margin:20px 0">
-      <?php foreach ([[$mode === "contacts" ? "Kontakty" : "Zgłoszenia", $count],["Unikalne kontakty", count($unique)],["Wykluczone rekordy testowe", $skipped]] as $k): ?>
+      <?php foreach ([[$mode === "contacts" ? "Kontakty" : "Zgłoszenia", $count],["Unikalne kontakty", count($unique)],["Zakwalifikowane obecnie", count($qualified)],["Wygrane obecnie", count($won)],["Wykluczone rekordy testowe", $skipped]] as $k): ?>
         <div class="card" style="min-width:190px;margin:0;padding:16px"><div><?php echo esc_html($k[0]); ?></div><strong style="font-size:28px"><?php echo esc_html(number_format_i18n($k[1])); ?></strong></div>
       <?php endforeach; ?></div>
       <h2>Trend dzienny</h2>
