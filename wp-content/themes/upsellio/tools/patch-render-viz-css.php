@@ -1,4 +1,10 @@
 <?php
+// This maintenance utility is for local CLI execution, never a web endpoint.
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit(1);
+}
+
 
 $path = dirname(__DIR__) . "/inc/crm-app/render.php";
 $c = file_get_contents($path);
