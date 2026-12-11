@@ -12,8 +12,13 @@ function ups_audit_save_resource_cache(int $resource_id, array $payload): void
         update_post_meta($resource_id, "_ups_resource_data_cache_previous", $prev);
     }
     $payload["synced_at"] = current_time("mysql");
-    update_post_meta($resource_id, "_ups_resource_data_cache", $payload);
-    update_post_meta($resource_id, "_ups_resource_last_data_sync", current_time("mysql"));
+    // Unique marker proves a new cache write even when two attempts share a timestamp.
+    $payload["sync_revision"] = wp_generate_uuid4();
+    $saved = update_post_meta($resource_id, "_ups_resource_data_cache", $payload);
+    if ($saved && empty($payload["error"])) {
+        update_post_meta($resource_id, "_ups_resource_last_data_sync", $payload["synced_at"]);
+    }
+    update_post_meta($resource_id, "_ups_resource_last_sync_attempt", $payload["synced_at"]);
 }
 
 function ups_audit_sync_gsc_resource(int $resource_id, int $days = 30, bool $full_history = false): void
@@ -922,26 +927,125 @@ function ups_audit_sync_clarity_resource(int $resource_id, int $days = 30, bool 
     ]);
 }
 
-function ups_audit_sync_resource_action(int $resource_id, int $days = 0, bool $full_history = false): void
+/**
+ * Serialize resource syncs across workers; report a failed or busy sync to callers.
+ */
+function ups_audit_sync_resource_action(int $resource_id, int $days = 0, bool $full_history = false): bool
 {
-    $resource_id = (int) $resource_id;
-    if ($days <= 0) {
-        $days = (int) get_option("ups_audit_default_compare_window", 30);
+    global $wpdb;
+    if ($resource_id <= 0 || get_post_type($resource_id) !== "crm_audit_resource") {
+        return false;
     }
-    $days = in_array($days, [7, 14, 30, 60, 90], true) ? $days : 30;
     $type = (string) get_post_meta($resource_id, "_ups_resource_type", true);
-    if ($type === "ga4") {
-        ups_audit_sync_ga4_resource($resource_id, $days, $full_history);
-    } elseif ($type === "gsc") {
-        ups_audit_sync_gsc_resource($resource_id, $days, $full_history);
-    } elseif ($type === "ads") {
-        ups_audit_sync_ads_resource($resource_id, $days, $full_history);
-    } elseif ($type === "meta") {
-        ups_audit_sync_meta_resource($resource_id, $days, $full_history);
-    } elseif ($type === "clarity") {
-        ups_audit_sync_clarity_resource($resource_id, $days, $full_history);
+    $handlers = [
+        "ga4" => "ups_audit_sync_ga4_resource",
+        "gsc" => "ups_audit_sync_gsc_resource",
+        "ads" => "ups_audit_sync_ads_resource",
+        "meta" => "ups_audit_sync_meta_resource",
+        "clarity" => "ups_audit_sync_clarity_resource",
+    ];
+    if (!isset($handlers[$type])) {
+        return false;
+    }
+    $lock = "ups_audit_sync_" . md5($wpdb->prefix . ":" . $resource_id);
+    if ((string) $wpdb->get_var($wpdb->prepare("SELECT GET_LOCK(%s, 0)", $lock)) !== "1") {
+        return false;
+    }
+    try {
+        if ($days <= 0) {
+            $days = (int) get_option("ups_audit_default_compare_window", 30);
+        }
+        $days = in_array($days, [7, 14, 30, 60, 90], true) ? $days : 30;
+        $before = get_post_meta($resource_id, "_ups_resource_data_cache", true);
+        $previous_revision = is_array($before) ? (string) ($before["sync_revision"] ?? "") : "";
+        $handlers[$type]($resource_id, $days, $full_history);
+        $cache = get_post_meta($resource_id, "_ups_resource_data_cache", true);
+        return is_array($cache) && !empty($cache["sync_revision"]) &&
+            $cache["sync_revision"] !== $previous_revision && !empty($cache["synced_at"]) && empty($cache["error"]);
+    } finally {
+        $wpdb->get_var($wpdb->prepare("SELECT RELEASE_LOCK(%s)", $lock));
     }
 }
+
+/** Schedule one resource at a time, regardless of selected comparison window. */
+function ups_audit_enqueue_resource_sync(int $rid, int $days, int $delay = 5): string
+{
+    global $wpdb;
+    if ($rid <= 0 || get_post_type($rid) !== "crm_audit_resource") {
+        return "failed";
+    }
+    $lock = "ups_audit_queue_" . md5($wpdb->prefix . ":" . $rid);
+    if ((string) $wpdb->get_var($wpdb->prepare("SELECT GET_LOCK(%s, 0)", $lock)) !== "1") {
+        return "already";
+    }
+    try {
+        $state = (string) get_post_meta($rid, "_ups_resource_manual_sync_state", true);
+        $started = (int) get_post_meta($rid, "_ups_resource_manual_sync_started", true);
+        if ($state === "running" && $started > time() - 30 * MINUTE_IN_SECONDS) {
+            return "already";
+        }
+        foreach ([7, 14, 30, 60, 90] as $window) {
+            if (wp_next_scheduled("ups_audit_queued_resource_sync", [$rid, $window])) {
+                return "already";
+            }
+        }
+        $scheduled = wp_schedule_single_event(time() + max(5, $delay), "ups_audit_queued_resource_sync", [$rid, $days], true);
+        if (is_wp_error($scheduled) || !$scheduled) {
+            return "failed";
+        }
+        update_post_meta($rid, "_ups_resource_manual_sync_days", $days);
+        update_post_meta($rid, "_ups_resource_manual_sync_attempt", 0);
+        update_post_meta($rid, "_ups_resource_manual_sync_requested", time());
+        update_post_meta($rid, "_ups_resource_manual_sync_state", "queued");
+        delete_post_meta($rid, "_ups_resource_manual_sync_finished_at");
+        return "queued";
+    } finally {
+        $wpdb->get_var($wpdb->prepare("SELECT RELEASE_LOCK(%s)", $lock));
+    }
+}
+
+/** Background worker with bounded retry; do not repeatedly consume Clarity quota. */
+function ups_audit_run_queued_resource_sync(int $resource_id, int $days): void
+{
+    global $wpdb;
+    if (get_post_type($resource_id) !== "crm_audit_resource") {
+        return;
+    }
+    $lock = "ups_audit_queue_" . md5($wpdb->prefix . ":" . $resource_id);
+    if ((string) $wpdb->get_var($wpdb->prepare("SELECT GET_LOCK(%s, 0)", $lock)) !== "1") {
+        // WordPress has already consumed the cron event. Requeue on contention.
+        wp_schedule_single_event(time() + 60, "ups_audit_queued_resource_sync", [$resource_id, $days], true);
+        return;
+    }
+    try {
+        $attempt = (int) get_post_meta($resource_id, "_ups_resource_manual_sync_attempt", true) + 1;
+        update_post_meta($resource_id, "_ups_resource_manual_sync_attempt", $attempt);
+        update_post_meta($resource_id, "_ups_resource_manual_sync_started", time());
+        update_post_meta($resource_id, "_ups_resource_manual_sync_state", "running");
+        $success = false;
+        try {
+            $success = ups_audit_sync_resource_action($resource_id, $days);
+        } catch (Throwable $e) {
+            if (function_exists("upsellio_gsc_log")) {
+                upsellio_gsc_log("audit.sync.queued.error", ["resource_id" => $resource_id, "msg" => $e->getMessage()]);
+            }
+        }
+        $type = (string) get_post_meta($resource_id, "_ups_resource_type", true);
+        if (!$success && $attempt < 3 && $type !== "clarity") {
+            $delay = $attempt === 1 ? 120 : 600;
+            $scheduled = wp_schedule_single_event(time() + $delay, "ups_audit_queued_resource_sync", [$resource_id, $days], true);
+            if (!is_wp_error($scheduled) && $scheduled) {
+                update_post_meta($resource_id, "_ups_resource_manual_sync_state", "retrying");
+                return;
+            }
+        }
+        update_post_meta($resource_id, "_ups_resource_manual_sync_state", $success ? "completed" : "failed");
+        update_post_meta($resource_id, "_ups_resource_manual_sync_finished_at", current_time("mysql"));
+    } finally {
+        $wpdb->get_var($wpdb->prepare("SELECT RELEASE_LOCK(%s)", $lock));
+    }
+}
+add_action("ups_audit_queued_resource_sync", "ups_audit_run_queued_resource_sync", 10, 2);
 
 function ups_audit_sync_resources_list(array $resources, int $days = 0, bool $full_history = false): array
 {
@@ -952,13 +1056,10 @@ function ups_audit_sync_resources_list(array $resources, int $days = 0, bool $fu
             continue;
         }
         try {
-            ups_audit_sync_resource_action((int) $r->ID, $days, $full_history);
-            $cache = get_post_meta((int) $r->ID, "_ups_resource_data_cache", true);
-            $err = is_array($cache) ? trim((string) ($cache["error"] ?? "")) : "";
-            if ($err !== "") {
-                $fail++;
-            } else {
+            if (ups_audit_sync_resource_action((int) $r->ID, $days, $full_history)) {
                 $ok++;
+            } else {
+                $fail++;
             }
         } catch (Throwable $e) {
             $fail++;

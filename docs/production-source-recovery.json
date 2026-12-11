@@ -1,0 +1,264 @@
+{
+  "schema": 1,
+  "baseline_revision": "64af9b69bc693fe701f3d8ce04c06c99123f307c",
+  "audit_run": "https://github.com/Sebastiankelm/upsellio/actions/runs/48731880417",
+  "recovered": [
+    {
+      "path": "assets/css/crm-redesign.css",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "assets/css/upsellio.css",
+      "revision": "6a8ca3feb065c1c26d6726b5a7cd345d80fdefad",
+      "byte_mode": "match",
+      "disposition": "preserve-newer-main"
+    },
+    {
+      "path": "assets/js/upsellio-ui.js",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "CRLF",
+      "disposition": "preserve-newer-main"
+    },
+    {
+      "path": "assets/js/upsellio.js",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "CRLF",
+      "disposition": "preserve-newer-main"
+    },
+    {
+      "path": "inc/ai-cost-tracker.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/anthropic-offer-ai.php",
+      "revision": "598211dfaded3982560940be653f9d64fde92987",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/automation-suite.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/client-audit-intelligence.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/client-audit-oauth.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/client-audit-sync.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/actions.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/ajax-audit.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/assets/js/audit.js",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/dashboard-data.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/nav-config.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/partials/crm-analytics-tabs.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/partials/crm-audit-context.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/partials/crm-audit-profile-switcher.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/partials/crm-sidebar.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/research-view.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-marketing.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-paid.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-roas.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-sales.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-seo.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-today.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/views/analytics-traffic.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/views/client-audit-clients.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/views/client-audit-command-center.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/views/client-audit-dashboard.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/crm-app/views/insights-hub.php",
+      "revision": "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/followups.php",
+      "revision": "598211dfaded3982560940be653f9d64fde92987",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    },
+    {
+      "path": "inc/sales-engine.php",
+      "revision": "598211dfaded3982560940be653f9d64fde92987",
+      "byte_mode": "match",
+      "disposition": "reconcile-exact"
+    }
+  ],
+  "unresolved": [
+    "header.php",
+    "inc/crm-app/render.php",
+    "inc/offer-landing.php",
+    "inc/offers.php"
+  ],
+  "scope": "Source reconciliation only; no production deployment. Preserve newer public CSS/JS and unresolved live files.",
+  "audit_run_extended": "https://github.com/Sebastiankelm/upsellio/actions/runs/48733499712",
+  "audited_candidate_revisions": [
+    "8a92568f6c69e8b17727ea386cd64237bcb6f14f",
+    "6e1273b03fa8fdda45afbf6e61dd0417b14a3e5b",
+    "598211dfaded3982560940be653f9d64fde92987",
+    "7645c94b7686cf1a41e00071402560074eb6193e",
+    "4fa500cbf72c8e5d131c595d925a2e63d50921f9",
+    "cdd6ea4bf4f8f5dc541bf89c070b74de9075b808",
+    "9e76dc9610abc31fba1ce91ff6646a431d0db5b8",
+    "f1d639d565bd88a9476e79bd2bcdba1078efc12e",
+    "abb694988688cab0ab662cf1f48a7071b4cbaa75",
+    "c0fefffa04aa2f8699fd1d9255f02c47940e562a",
+    "c520571d482e539b101964fadb0aeec337bb9fbf",
+    "283c775472743bd518a5df0160b87e4c59f379d9",
+    "5f26f8a0743bc0f7421561e0c8ef7b040ac5285b",
+    "c85684ab9776ecf23abe2b68d9b0e30c100fac15",
+    "da5deaac06bdc99c4bc1e78bcc8daf53a4743daa",
+    "f0c7621c17a89a87b02a517e025cff558779a924",
+    "d9122c139534b3920aaf648acd1f9e079b87d4fa",
+    "8d03b46ce8f5bbe330e40fe97dca62e1b83c8c60",
+    "b393d709c163685beb45a75e06a9cd483be99da0",
+    "e776d5d7687f12dffaecd6f1bd24828c0fa790f2",
+    "8c2da6f7bbd2827d0a606902c8155691e671ca1a",
+    "5d4ff085284a51de9af27e4cbd5407eee282691b",
+    "69940a6ed7d666574401bb4bf8f5de1985d6e57e",
+    "7e8f44b45bfe876e4f5ed552f79fc0c78eb68c84",
+    "a87873e07838c1ae7ee04794aadd07bdfdd34dd2",
+    "f32c28c39bcda105bd0a344a0bcef41d446a4976",
+    "b7caf1a3c3f99f4a4c42207ae4056278a6fd4746",
+    "a6a0b0a0b27741ec519bcdbb29528f40a1cd55de",
+    "aa343bd92843828fc675b1f48bd6fa47afbe16b0",
+    "63989d1cac113b87c9503136603e06145c8a26d3",
+    "5b43bbc96889551abf264a602ece7957e4cc658e",
+    "589c6d3e03518afefc1a8de58171fd5a692742a6",
+    "e5835c674a6247324345cb12fae971b0bdd426b0",
+    "58fd479fec7ba14f29a08aa6cd111b94841a20e7",
+    "1be9fee6c89ddb311bdf4b44e0efcdd1377f293d",
+    "6a8ca3feb065c1c26d6726b5a7cd345d80fdefad",
+    "904ca8fa77e9e0441dfd999e70b834a1ebbd18c2",
+    "52d31354fa83f388511a22c66d19c4ddcb13f2b2"
+  ],
+  "comparison_base": "7e97c5412949b26f295e066b482080b91f1eddc8",
+  "merge_base_by_revision": {
+    "8a92568f6c69e8b17727ea386cd64237bcb6f14f": "cfe6ef80746a0f8a51277b45cdebebf49045430f",
+    "598211dfaded3982560940be653f9d64fde92987": "cfe6ef80746a0f8a51277b45cdebebf49045430f",
+    "6a8ca3feb065c1c26d6726b5a7cd345d80fdefad": "6a8ca3feb065c1c26d6726b5a7cd345d80fdefad"
+  },
+  "counts": {
+    "reconcile_exact": 30,
+    "preserve_newer_main": 3,
+    "unresolved": 4
+  }
+}
