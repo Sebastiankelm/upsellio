@@ -1,4 +1,10 @@
 <?php
+// This maintenance utility is for local CLI execution, never a web endpoint.
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit(1);
+}
+
 /**
  * Test połączenia OAuth / Google API (CLI, bez przeglądarki).
  * Uruchom: cd public_html && php wp-content/themes/upsellio/tools/test-oauth-connection.php

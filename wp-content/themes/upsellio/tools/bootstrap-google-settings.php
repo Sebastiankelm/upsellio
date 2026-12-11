@@ -1,4 +1,10 @@
 <?php
+// This maintenance utility is for local CLI execution, never a web endpoint.
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit(1);
+}
+
 /**
  * Ustawia GA4 ID, włącza sync CRM, opcjonalnie GSC property; generuje link OAuth dla admina.
  * php wp-content/themes/upsellio/tools/bootstrap-google-settings.php [login]

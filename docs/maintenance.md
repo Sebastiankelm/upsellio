@@ -44,3 +44,5 @@ The first cleanup removes tracked npm caches, generated browser reports and the 
 Run `python3 tools/audit-legacy.py --details` to identify single-reference functions, repeated definitions, components without literal references and diagnostic script guards. The output is a review queue, not proof of dead code. CI requires explicit WP-CLI-only guards for the five root OAuth diagnostics. The theme-level utilities still need review against actual production inventory. Do not copy diagnostic tools into the web root during releases.
 
 The 30 exact production files reconciled in PR #37 are recorded in `docs/production-source-recovery.json`. Three newer public CSS/JS files were intentionally preserved; four live sources remain unresolved. No runtime deletion or plugin retirement is authorized by that reconciliation.
+
+Fifteen theme maintenance scripts that lacked an early bootstrap or CLI guard now explicitly reject HTTP before loading WordPress. This is a repository-only hardening change. Their presence and bytes on the server must be verified separately; the existing deployment bridge does not report those paths.

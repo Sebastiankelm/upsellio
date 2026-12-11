@@ -1,4 +1,10 @@
 <?php
+// This maintenance utility is for local CLI execution, never a web endpoint.
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit(1);
+}
+
 /**
  * Diagnostyka zasobów konta Google (GA4/GSC/Ads).
  * php wp-content/themes/upsellio/tools/test-account-resources.php [account_id]
