@@ -1104,3 +1104,86 @@ function upsellio_web_enquiry_admin_screen(): void
     </div>
     <?php
 }
+
+
+/** Email-first diagnosis from the public, single-input CTA components. */
+function upsellio_web_microform_handle(): void
+{
+    if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") wp_send_json_error(["message"=>"Niedozwolona metoda."],405);
+    $field = static function ($key, $limit = 250) {
+        return isset($_POST[$key]) && is_string($_POST[$key]) ? substr(sanitize_text_field(wp_unslash($_POST[$key])),0,$limit) : "";
+    };
+    if (!function_exists("upsellio_crm_create_lead") || !function_exists("upsellio_crm_is_endpoint_rate_limited")) {
+        wp_send_json_error(["message"=>"Formularz chwilowo niedostępny. Skorzystaj ze strony Kontakt."],503);
+    }
+    if (upsellio_crm_is_endpoint_rate_limited()) wp_send_json_error(["message"=>"Za dużo prób. Spróbuj później."],429);
+    if (!wp_verify_nonce($field("nonce"),"upsellio_unified_lead_form")) wp_send_json_error(["message"=>"Sesja wygasła. Spróbuj ponownie."],403);
+    if ($field("lead_website") !== "") wp_send_json_error(["message"=>"Nie udało się zweryfikować formularza."],400);
+    $origin = $field("origin");
+    $types = [
+        "v3-hero-url"=>["Bezpłatna diagnoza","url"],
+        "v3-website-audit"=>["Strony i sklepy","url"],
+        "v3-google-audit"=>["Google Ads","keyword"],
+        "v3-meta-audit"=>["Meta Ads","url"],
+    ];
+    if (!isset($types[$origin])) wp_send_json_error(["message"=>"Nieprawidłowy formularz."],400);
+    [$service,$kind] = $types[$origin];
+    $subject = $field("subject");
+    $raw_email = $field("email",254);
+    $email = sanitize_email($raw_email);
+    $raw_phone = $field("phone",40);
+    $phone = $raw_phone !== "" && function_exists("upsellio_crm_normalize_diagnosis_phone")
+        ? upsellio_crm_normalize_diagnosis_phone($raw_phone) : "";
+    if (!is_email($raw_email) || $email === "" || ($raw_phone !== "" && $phone === "") || $field("consent") !== "1" || $subject === "") {
+        wp_send_json_error(["message"=>"Sprawdź adres e-mail, opcjonalny telefon i zgodę na kontakt."],400);
+    }
+    if ($kind === "url") {
+        $subject = preg_match("~^https?://~i",$subject) ? $subject : "https://" . $subject;
+        $host = (string) wp_parse_url($subject,PHP_URL_HOST);
+        if (!filter_var($subject,FILTER_VALIDATE_URL) || strpos($host,".") === false ||
+            wp_parse_url($subject,PHP_URL_USER) !== null || wp_parse_url($subject,PHP_URL_PASS) !== null) {
+            wp_send_json_error(["message"=>"Wpisz poprawny adres strony lub profilu."],400);
+        }
+        $subject = esc_url_raw($subject,["http","https"]);
+        if ($subject === "") wp_send_json_error(["message"=>"Nieprawidłowy adres."],400);
+    }
+    if (upsellio_crm_is_rate_limited($email)) wp_send_json_error(["message"=>"Za dużo zgłoszeń. Spróbuj później."],429);
+    $is_internal = !empty($GLOBALS["upsellio_web_enquiry_internal"]);
+    $event = wp_generate_uuid4();
+    $existing = function_exists("upsellio_crm_find_existing_wp_lead_by_email") ? (int) upsellio_crm_find_existing_wp_lead_by_email($email) : 0;
+    $name = $existing ? get_the_title($existing) : "";
+    $company = $kind === "url" ? $subject : ($existing ? (string)get_post_meta($existing,"_upsellio_lead_company",true) : "");
+    $message = "Prośba o bezpłatną diagnozę. " . ($kind === "url" ? "Adres strony lub profilu: " : "Fraza do audytu: ") . $subject;
+    $page_url = isset($_SERVER["HTTP_REFERER"]) && is_string($_SERVER["HTTP_REFERER"])
+        ? wp_unslash($_SERVER["HTTP_REFERER"]) : "";
+    $page_path = upsellio_web_enquiry_page_path($page_url);
+    $landing_path = upsellio_web_enquiry_page_path($field("landing_url",1000));
+    $payload = [
+        "name"=>$name, "email"=>$email, "phone"=>$phone !== "" ? $phone : ($existing ? (string)get_post_meta($existing,"_upsellio_lead_phone",true) : ""),
+        "company"=>$company, "message"=>$message, "service"=>$service,
+        "goal"=>$kind === "keyword" ? "Audyt frazy" : "Ocena strony lub profilu",
+        "form_origin"=>$origin, "source"=>$origin, "event_id"=>$event,
+        "landing_url"=>$landing_path !== "" ? home_url($landing_path) : ($page_path !== "" ? home_url($page_path) : ""),
+        "referrer"=>esc_url_raw($field("referrer",500)),
+        "consent_timestamp"=>current_time("mysql"), "consent_form"=>$origin,
+        "consent_version"=>sanitize_text_field((string)get_option("ups_consent_policy_version","v1.0")),
+        "consent_ua"=>isset($_SERVER["HTTP_USER_AGENT"]) ? sanitize_text_field(wp_unslash($_SERVER["HTTP_USER_AGENT"])) : "",
+        "consent_ip"=>isset($_SERVER["REMOTE_ADDR"]) ? sanitize_text_field(wp_unslash($_SERVER["REMOTE_ADDR"])) : "",
+    ];
+    foreach (["utm_source","utm_medium","utm_campaign","utm_content","utm_term"] as $key) $payload[$key] = $field($key);
+    // No browser advertising identifiers are added by this endpoint unless a
+    // future verified server-side consent integration authorizes that path.
+    $lead_id = (int) upsellio_crm_create_lead($payload);
+    if ($lead_id <= 0) wp_send_json_error(["message"=>"Nie udało się zapisać zgłoszenia. Spróbuj ponownie."],500);
+    if ($is_internal) {
+        update_post_meta($lead_id,"_upsellio_lead_internal_tester","1");
+        $crm_id = (int)get_post_meta($lead_id,"_upsellio_synced_crm_lead_id",true);
+        if ($crm_id) update_post_meta($crm_id,"_upsellio_lead_internal_tester","1");
+    }
+    if (function_exists("upsellio_crm_send_emails")) upsellio_crm_send_emails($lead_id,$name ?: "Zgłoszenie WWW",$email,$message);
+    if (function_exists("upsellio_crm_schedule_followup")) upsellio_crm_schedule_followup($lead_id);
+    // No unconsented server-side analytics or advertising API calls.
+    wp_send_json_success(["event_id"=>$event,"track"=>!$is_internal,"message"=>"Dziękuję za zgłoszenie. Odpowiem w ciągu 24 godzin roboczych."]);
+}
+add_action("wp_ajax_upsellio_web_microform","upsellio_web_microform_handle");
+add_action("wp_ajax_nopriv_upsellio_web_microform","upsellio_web_microform_handle");
