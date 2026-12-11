@@ -1,1 +1,12 @@
-{"schema":1,"action":"idle"}
+{
+  "schema": 1,
+  "request_id": "v3-pricing-20261211-3044ea5",
+  "commit": "3044ea5f108465c640f0ca01484a5fca5d57c410",
+  "files": [
+    {
+      "path": "inc/technical-seo.php",
+      "before": "36d770f9f087e4ada4cf79533f441dac72ee9bd237baa89eb6e21de6b0cc7506",
+      "after": "a7de0cfd3f71941d61a55b380ab027c1bba642f85766e93aabb46a19f0d65d06"
+    }
+  ]
+}
