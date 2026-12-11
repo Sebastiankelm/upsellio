@@ -1,17 +1,1 @@
-{
-  "schema": 1,
-  "request_id": "web-lead-center-20261211-64af9b6",
-  "commit": "64af9b69bc693fe701f3d8ce04c06c99123f307c",
-  "files": [
-    {
-      "path": "inc/crm-app/core.php",
-      "before": "3c0ac3efbdd0f970e194acfe777bd0cc5b4fb486b45781f6f60f4a7ad68a9498",
-      "after": "27d2a056458d558a7818677956043f50b00b059cfd142f9519f73630fcf1cea4"
-    },
-    {
-      "path": "inc/technical-seo.php",
-      "before": "a7de0cfd3f71941d61a55b380ab027c1bba642f85766e93aabb46a19f0d65d06",
-      "after": "856fc5fdc9a72ae15f6993ce952bacef5ae144ca7ac5770a3a90f37031c8efb0"
-    }
-  ]
-}
+{"schema":1,"action":"idle"}
