@@ -835,6 +835,15 @@ function upsellio_public_pricing_navigation_js(): string
             if (url.hash && url.hash !== "#cennik") return;
             link.href = home.href;
             link.dataset.upsellioHomePricing = "1";
+            link.addEventListener("click", event => {
+                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                if (isHome && target) {
+                    if (location.hash !== "#cennik") location.hash = "cennik";
+                    else scrollPricing();
+                } else location.assign(home.href);
+            }, true);
         });
         if (!target) return;
         function scrollPricing() {
@@ -873,9 +882,14 @@ function upsellio_public_pricing_navigation_html(string $html): string
         return $html;
     }
     $pos = strripos($html, "</body>");
+    $forms = "";
+    if (function_exists("upsellio_web_microform_script") && strpos($html, 'id="upsellio-web-forms"') === false) {
+        $forms = '<style id="upsellio-web-form-css">.ups-web-extra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;flex-basis:100%;margin:12px 0;padding:16px;border:1px solid #dfe3e0;border-radius:20px;background:#fff;color:#151a17;text-align:left;font:inherit}.ups-web-extra[hidden],.ups-web-message[hidden]{display:none!important}.ups-web-label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:14px;font-weight:600}.ups-web-label input{width:100%;min-width:0;box-sizing:border-box;min-height:48px;padding:12px 14px;border:1px solid #dfe3e0;border-radius:12px;background:#fff;color:#151a17;font:inherit;font-weight:400}.ups-web-label input:focus{outline:2px solid #06745f;outline-offset:1px}.ups-web-consent,.ups-web-message{grid-column:1/-1;font-size:13px;line-height:1.5}.ups-web-consent{display:flex;align-items:flex-start;gap:8px}.ups-web-consent input{flex:0 0 auto;margin-top:3px;accent-color:#06745f}.ups-web-consent a{color:#06745f;text-decoration:underline}.ups-web-message{margin:0;color:#06745f;font-weight:600}.ups-web-message[data-error="1"]{color:#b42318}.ups-web-trap{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}@media(max-width:600px){.ups-web-extra{grid-template-columns:1fr;padding:12px}}</style>'
+            . '<script id="upsellio-web-forms">' . upsellio_web_microform_script() . '</script>';
+    }
     return substr($html, 0, $pos)
         . '<script id="upsellio-pricing-navigation">' . upsellio_public_pricing_navigation_js() . '</script>'
-        . substr($html, $pos);
+        . $forms . substr($html, $pos);
 }
 
 function upsellio_public_copy_output(string $html, int $phase): string
