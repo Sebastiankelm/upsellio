@@ -1,0 +1,17 @@
+schema=1
+site=https://upsellio.pl
+created_utc=20261212T065517Z
+archive_entries=14394
+plaintext_archive_bytes=110386390
+plaintext_archive_sha256=23a8e7bba1b836d134c7e0d659b591c39825d24e2139e4ee5490b07428a8bd98
+encrypted_archive_bytes=110386416
+encrypted_archive_sha256=31b6fb1c19fbbbae2a164356e337569ca751696b3322dac628b3d5b7e453e12d
+encryption=AES-256-CBC PBKDF2-SHA256 300000 iterations
+format=encrypted tar.gz split into 40 MiB Git-safe chunks
+key_location=private WordPress page: Upsellio Backup Recovery Key 20261212-065436
+excluded_non_code=wp-content/uploads, cache directories, upgrade staging, backup directories, logs
+contains=WordPress core, wp-config.php, plugins, themes, root code/config files
+chunks:
+f9f9dc6291a5290521797074e54d9bacd4e870db8a0c921711dbcc8d26ae4401  part-0000
+e386a4a456d38147c41ef6bc30b24b62a2ffd800c690d81ba1d9c4b60a3edd03  part-0001
+c49bddd9d68d3329c55aae554102284c7a6f44eb2ad1d1922514558f85d163b3  part-0002
