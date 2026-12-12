@@ -45,6 +45,7 @@ jobs:
           python3 tools/audit-legacy.py --check-manual-cli --details
           python3 tests/test_audit_worktrees.py
           python3 tests/test_audit_encrypted_production.py
+          python3 tests/test_asset_manifest.py
           for file in tools/test-*.php; do php -n -l "$file"; done
           find wp-content/themes/upsellio/tools -type f -name '*.php' -print0 | xargs -0 -r -n 1 php -n -l
           php -n -l tools/deploy/apply-release.php
