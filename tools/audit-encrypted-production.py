@@ -13,6 +13,7 @@ import re
 import subprocess
 import tarfile
 import tempfile
+import warnings
 
 HEX = re.compile(r"[0-9a-f]{64}")
 PART = re.compile(r"part-[0-9]{4}")
@@ -230,8 +231,10 @@ def main():
     baseline = baseline_doc["files_sha256"]
     require(all(isinstance(p, str) and HEX.fullmatch(v) for p, v in baseline.items()),
             "Invalid baseline")
-    report = audit(args.snapshot_dir, args.repo_root, baseline,
-                   getpass.getpass("Private snapshot recovery passphrase: "))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        passphrase = getpass.getpass("Private snapshot recovery passphrase: ")
+    report = audit(args.snapshot_dir, args.repo_root, baseline, passphrase)
     report["baseline_checked_utc"] = baseline_doc.get("checked_utc")
     print(json.dumps(report, indent=2, ensure_ascii=True))
 
@@ -239,7 +242,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, tarfile.TarError, subprocess.SubprocessError) as exc:
+    except (ValueError, OSError, EOFError, getpass.GetPassWarning, tarfile.TarError, subprocess.SubprocessError) as exc:
         # Never print decrypted data or a subprocess exception containing command input.
         message = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
         raise SystemExit("Audit failed: " + message) from None
