@@ -1,6 +1,6 @@
 # Production CI/CD — upsellio.pl
 
-The default production transport is the installed WordPress Upsellio DevOps Bridge 2.0.0. GitHub Actions validates code only; a successful validation is not evidence of a production deployment. No SSH is needed. Do not run the legacy transport concurrently.
+The default production transport is the installed WordPress Upsellio DevOps Bridge 2.0.1. GitHub Actions validates code only; a successful validation is not evidence of a production deployment. No SSH is needed. Do not run the legacy transport concurrently.
 
 ## Chat-driven release (no SSH)
 
@@ -47,3 +47,13 @@ Disable and remove the temporary helper once recovery is finished. Do not
 replace the live Bridge or v3 plugin until their source and recovery paths have
 been verified. Test production rendering, lead capture, CRM permissions, offers
 and rollback separately.
+
+### CRM diagnostic compatibility (Bridge 2.0.1)
+
+Authenticated administrator edit reads of page 947 also expose
+meta.upsellio_crm_diagnostics_v2. After the one-shot CRM installer is inactive,
+the bridge maintains its legacy status and file diagnostic fields. These are
+read-only historical-release comparisons, not permission to restore that
+release. The scope and write protocol above are unchanged. Never reactivate
+the old one-shot installer only to recover a diagnostic: activation can write
+files. See maintenance.md for verified migration and private rollback packages.
