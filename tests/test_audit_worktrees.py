@@ -33,6 +33,7 @@ class WorktreeInventoryTest(unittest.TestCase):
     def test_inventory_preserves_unique_and_dirty_work(self):
         self.git("branch", "old")
         self.git("branch", "upsellio-deploy")
+        self.git("branch", "production-code-backups-encrypted")
         self.git("commit", "--allow-empty", "-m", "main update")
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
@@ -52,6 +53,7 @@ class WorktreeInventoryTest(unittest.TestCase):
         by_ref = {r["ref"]: r for r in report["branches"]}
         self.assertEqual(by_ref["refs/heads/main"]["state"], "protected")
         self.assertEqual(by_ref["refs/heads/upsellio-deploy"]["state"], "protected")
+        self.assertEqual(by_ref["refs/heads/production-code-backups-encrypted"]["state"], "protected")
         self.assertEqual(by_ref["refs/heads/old"]["state"], "ancestry-candidate-manual-review")
         self.assertEqual(by_ref["refs/heads/old"]["behind"], 1)
         self.assertEqual(by_ref["refs/heads/feature"]["ahead"], 1)
