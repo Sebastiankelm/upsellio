@@ -187,3 +187,41 @@ Do not delete rollback payloads merely because their bytes match; installers
 may depend on their paths and release manifests. Keep the recovered files
 private while the GitHub repository is public. Reconcile source in a private
 repository after credential review, and retain separate backup material.
+
+## Rank Math module consolidation (2026-12-12)
+
+The private Upsellio SEO Tools 1.0.0 package consolidates the legacy Rank Math
+REST Bridge 1.1.0, Draft Audit 0.1.0 and Native Draft Audit 0.2.0 modules.
+The module bodies were retained apart from internal namespace/class names and
+module header labels; both JavaScript assets are byte-identical. The loader
+gives active legacy modules precedence and otherwise loads replacements after
+plugins_loaded. This is a staged migration, not a change to the SEO analysis
+algorithm or a new score calculation. Definitions SEO Bridge, Rank Math SEO
+and Rank Math PRO remain active.
+
+Package SHA-256:
+8832cda3bc314d33b2a9630aa7825e63e99cf4c7d98ea2bf0c1668f786840991
+
+Local validation: four PHP syntax checks, two JavaScript syntax checks, archive
+integrity, normalized module equivalence and eight simulated legacy activation
+combinations covering hook counts and draft REST route registration. Production
+installation and activation succeeded; all three predecessor plugins were
+deactivated sequentially. WordPress reported reachability after each step.
+There are now 12 active plugins, compared with 14 before the migration.
+The old packages remain installed for rollback.
+
+Read-only before/after checks: seven Rank Math fields on one editable draft,
+one published post in edit context and the homepage were unchanged; the
+published post's view context did not expose those fields. Post statuses and
+modification timestamps remained unchanged. Bridge status was http_ok and
+no recovery was required. No posts, scores or site content were written.
+
+Still required: browser tests of both draft audit screens against the native
+Rank Math editor on a real draft, authorized custom REST route tests, and
+city custom-post-type metadata tests. The native audit's preexisting manual
+score-saving capability relies on a browser-supplied report; do not treat it
+as cryptographic proof of analyzer provenance and do not submit fabricated
+scores. Avoid score writes during smoke tests. Rollback: deactivate the
+consolidated package first, then reactivate the three original plugins.
+Do not uninstall the legacy packages until these checks pass. Preserve the
+private installation package and recovered source outside this public repo.
