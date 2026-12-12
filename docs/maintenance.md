@@ -46,3 +46,39 @@ Run `python3 tools/audit-legacy.py --details` to identify single-reference funct
 The 30 exact production files reconciled in PR #37 are recorded in `docs/production-source-recovery.json`. Three newer public CSS/JS files were intentionally preserved; four live sources remain unresolved. No runtime deletion or plugin retirement is authorized by that reconciliation.
 
 Fifteen theme maintenance scripts that lacked an early bootstrap or CLI guard now explicitly reject HTTP before loading WordPress. This is a repository-only hardening change. Their presence and bytes on the server must be verified separately; the existing deployment bridge does not report those paths.
+
+## Branch and worktree inventory (2026-12-12)
+
+After `git fetch --prune origin` in the actual working clone, run:
+
+```bash
+python3 tools/audit-worktrees.py --base refs/remotes/origin/main
+```
+
+This reports branch ancestry, matching local branch commits, checked-out branches,
+dirty, locked, detached and prunable worktrees. It intentionally performs no
+deletion. Keep the report local; it can contain filesystem paths.
+A branch with zero unique commits is only a retirement candidate: check open PRs,
+pinned release references, deployed revisions, rollback requirements and local
+worktrees before deleting it. A squash-merged branch can still appear divergent.
+Never use a forced removal or force-push as a routine cleanup step.
+
+Remote comparison at main `9b84ddc832a3317b3b15bdd7ffe7925e8643b9cb`:
+40 non-main refs, including the protected deployment branch; 9 refs had no
+unique commits and 31 were divergent. The deployment manifest was idle.
+
+Ancestry-only retirement candidates (not deleted):
+
+- feature/mobile-callback-20261125
+- feature/production-cicd-20261125
+- fix/gsc-faceted-blog-20261203
+- fix/www-blog-architecture-20261203
+- fix/www-service-bridge-compatible-20261203
+- release/redesign-all-views-20261125
+- release/redesign-fidelity-20261125
+- release/redesign-mobile-and-content-20261125
+- release/redesign-presentation-20261125
+
+Keep `main` and `upsellio-deploy`. Reconcile the four historical open PRs
+individually; do not merge obsolete redesigns wholesale. This branch inventory
+does not authorize removing live templates, plugins or backup copies.
