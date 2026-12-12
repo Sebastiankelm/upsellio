@@ -27,7 +27,11 @@ $input = array_merge(array_fill_keys(array_keys($legacy), "Legacy"), [
     "" => "Invalid",
 ]);
 $new = upsellio_register_forced_page_templates($input, null, new WP_Post("page"));
-check(count($canonical) === 3, "Expected three canonical templates");
+check(count($canonical) === 5, "Expected five distinct selectable templates");
+check(count($legacy) === 3, "Only genuine compatibility wrappers may be hidden");
+foreach (["home.php", "ups-blog-core.php", "template-blog-v4-alt.php"] as $file) {
+    check(isset($canonical[$file]) && !isset($legacy[$file]), "Distinct blog entry point hidden: " . $file);
+}
 foreach ($canonical as $file => $label) {
     check(($new[$file] ?? null) === $label, "Canonical template missing: " . $file);
 }

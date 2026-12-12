@@ -130,21 +130,22 @@ function upsellio_get_forced_page_templates()
 {
     return [
         "front-page.php" => "Upsellio - Strona główna",
-        "ups-blog-core.php" => "Upsellio - Blog",
+        "ups-blog-core.php" => "Upsellio - Blog (Core)",
+        "template-blog-v4-alt.php" => "Upsellio - Blog (wariant alternatywny)",
+        "home.php" => "Upsellio - Blog (Reference)",
         "page-kontakt.php" => "Upsellio - Kontakt",
     ];
 }
 
 // Compatibility aliases are kept on disk until live dependencies and rollback
 // requirements have been verified. Do not offer them for new assignments.
+// Keep distinct blog entry points: their production behavior is not equivalent.
 function upsellio_legacy_page_template_aliases()
 {
     return [
         "template-home-v2.php" => "front-page.php",
         "template-blog-v4.php" => "ups-blog-core.php",
-        "template-blog-v4-alt.php" => "ups-blog-core.php",
         "template-kontakt-v5.php" => "page-kontakt.php",
-        "home.php" => "ups-blog-core.php",
     ];
 }
 

@@ -97,10 +97,9 @@ requires ups-blog-core.php, which requires home.php; the alias's variant
 variable is not read by the main-branch home.php. These are compatibility
 wrappers, not evidence of four independently rendered designs.
 
-For new assignments the canonical choices are front-page.php,
-ups-blog-core.php and page-kontakt.php. The registry suppresses the four
-legacy selectable aliases and the direct home.php selectable alias, while
-preserving an existing page's assigned alias. WordPress's native home.php
+The initial registry change proposed three canonical choices and hid five
+aliases. That conclusion was revised after the production source export;
+see Recovered source verification below. Existing assigned aliases remain valid. WordPress's native home.php
 routing, physical wrappers and existing page metadata are not changed.
 The change is intentionally not a production deployment: functions.php is
 not in the current bridge inventory, and live wrapper bytes and plugin
@@ -159,3 +158,32 @@ branch-protection rule). Do not prune or rewrite that branch as part of routine
 maintenance. Preserve other recovery material until an independent restore is
 verified. Prefer encrypted authenticated backups in a private backup store
 rather than the public source repository.
+
+## Recovered source verification (2026-12-12)
+
+The administrator-only source export was received and inspected privately.
+All 141 entries (129 plugin files and 12 theme files) matched their manifest
+byte lengths, SHA-256 and Git blob identifiers; PHP lint passed for all 97
+PHP files. Five exported theme paths also matched the Bridge diagnostic hashes.
+This is a selected source export, not a complete filesystem or database backup.
+
+Correction to the earlier canonical-template section: the recovered production
+ups-blog-core.php is a distinct implementation, and it consumes the variant
+flag set by template-blog-v4-alt.php. The main-branch wrapper is not equivalent
+to that production implementation. Keep home.php, ups-blog-core.php and the
+alternate blog template independently selectable until full reconciliation
+and rendering tests. Only the three confirmed compatibility wrappers are
+hidden for new assignments. Existing metadata remains unchanged.
+
+The old v3 Preview plugin was deactivated after source review showed
+administrator-only preview behavior, with an independent preview mechanism
+in v3 Production. Its files remain installed for reversible recovery.
+The temporary Source Recovery plugin was deactivated and removed after
+successful archive validation. WordPress reported reachability after both
+deactivations. No claim is made that every public or CRM flow was tested.
+
+The recovered source revealed identical assets and repeated release payloads.
+Do not delete rollback payloads merely because their bytes match; installers
+may depend on their paths and release manifests. Keep the recovered files
+private while the GitHub repository is public. Reconcile source in a private
+repository after credential review, and retain separate backup material.
