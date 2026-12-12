@@ -114,3 +114,48 @@ rollback installers or backup themes without an independent recovery path.
 The v3 production and preview plugins are still active; their exact source
 has not been recovered. Do not publish production source archives or
 configuration exports to the public repository.
+
+## Encrypted production snapshot (2026-12-12)
+
+Codex recorded an encrypted code snapshot on the dedicated
+`production-code-backups-encrypted` branch at commit
+`9c37ef30834d0d551a511a09aa9ff7a96a41c704`, directory
+`backups/20261212T065517Z`. Its manifest describes 14,394 entries,
+110,386,416 encrypted bytes and three chunks. This is a manifest claim,
+not an independently verified restore. The archive includes sensitive
+configuration; never upload decrypted files, keys or source exports to this
+public repository. It excludes uploads and does not contain a database backup.
+The recovery key is held separately in a private WordPress page; do not copy it
+into Git, shell arguments, CI logs or chat. Secure an independent copy of the
+key in an appropriate password manager, and a separate protected backup of the
+database and uploads before destructive production cleanup.
+
+In an authenticated local clone, after checking out reviewed main:
+
+```bash
+git fetch origin production-code-backups-encrypted
+git worktree add --detach ../upsellio-backup-ciphertext 9c37ef30834d0d551a511a09aa9ff7a96a41c704
+umask 077
+python3 tools/audit-encrypted-production.py ../upsellio-backup-ciphertext/backups/20261212T065517Z > ../upsellio-private-audit.json
+```
+
+Enter the passphrase at the interactive prompt (not on the command line).
+The script verifies the chunk order and hashes, reconstructed ciphertext,
+decrypted compressed archive size/hash and member count. It streams plaintext,
+does not extract any files, and reports only custom theme/plugin paths and
+hashes, differences from the checked-out Git HEAD, and matches against the
+dated production baseline. Reports remain private. Compare the baseline again
+against live DevOps Bridge before treating any snapshot source as current.
+If any validation fails, do not use partial output or overwrite production.
+The fixture tests cover valid and tampered archives, wrong passphrases and
+unsafe tar paths. Actual production decryption remains an operator task.
+
+The earlier experimental one-shot SSH backup workflow failed and used a
+different archive/key derivation profile. It is retired from main to avoid
+accidental execution; its historical commit remains available. Do not mix its
+format with the Codex snapshot. The dedicated backup branch is preserved and
+classified as protected by the read-only worktree inventory (not a GitHub
+branch-protection rule). Do not prune or rewrite that branch as part of routine
+maintenance. Preserve other recovery material until an independent restore is
+verified. Prefer encrypted authenticated backups in a private backup store
+rather than the public source repository.
