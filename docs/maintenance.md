@@ -268,3 +268,52 @@ diagnostic module. Do not reactivate the old one-shot installer solely to
 restore diagnostics: activation runs its fixed-release write procedure.
 A fresh full browser CRM/offer test and an actual controlled deployment test
 are still outstanding. Do not claim they passed based on REST or HTTP status.
+
+## Retirement of manual CRM and offer installers (2026-12-12)
+
+The recovered CRM Release 0.1.2 companion registers only an administrative
+menu and an authenticated admin-post handler. Offer Release 2.0.6 registers
+administrative operations and a non-network activation guard, not a public
+rendering hook or automatic theme deployment. No cross-plugin runtime
+reference was found in the selected recovered sources; the earlier one-shot
+CRM installer (already inactive) contains a reference to the CRM release
+lock. This was a limited source inventory, not proof about every server file.
+
+The archived CRM package passed its pinned package hash and 29/29 payload
+hash/length checks. Offer Release passed all 21 payload hash checks.
+All PHP files included in the two repackaged private ZIPs passed PHP lint.
+Comparison with the live Bridge checksums: CRM companion 26/29 exact release
+matches; inc/crm-app/actions.php, inc/crm-app/core.php and
+inc/crm-app/render.php differ. Offer Release 7/7 match its new variant.
+Never use the historical CRM companion to restore a mixed or newer release.
+
+Both plugins were deactivated sequentially, not uninstalled. WordPress
+reported reachability after each deactivation. Post-check: 9 active and
+8 inactive plugins; Bridge 2.0.1 http_ok, all 93 reported theme hashes
+unchanged from the baseline, 29 CRM diagnostic records still available,
+offer compatibility ready, automation settings preserved, manifest idle
+and no Bridge recovery requirement. No theme files, commercial terms or
+customer records were modified. Full browser regression and real deployment
+and rollback tests remain outstanding.
+
+Private recovery packages (repacked from selected recovered source):
+- CRM Release 0.1.2 ZIP SHA-256:
+  3ab42ec9fa58d77339bffa5e86c0427b798a02aa1400d640b1181b2c9e3bb006
+- Offer Release 2.0.6 ZIP SHA-256:
+  3d1f0f789ce82033b3cc4b23105b74ea7465340b289389775887bfc599c9153d
+
+Keep the original installed directories, private recovery packages and
+historical recovery vaults. To access legacy administrative screens, an
+administrator can reactivate the corresponding plugin after verifying that
+no deployment or recovery is running. Activation alone does not deploy
+these two packages. Before any actual restore, verify current source hashes,
+backup journal, compatibility, database backup, locks and maintenance
+window. Never run two release mechanisms concurrently. Neither package
+constitutes a complete backup; the private CRM recovery vault and ability
+to restore it were not independently verified. Do not activate the CRM
+one-shot installer or SEO Fixed Release merely to inspect them: their
+activation hooks can write theme files. SEO Fixed Release remains active
+pending migration of its diagnostics and backup-dependent rollback.
+Definitions SEO Bridge remains active pending template, migration and REST
+regression review. The GitHub repository is still public, so private source
+and recovery packages were not committed.
