@@ -82,3 +82,35 @@ Ancestry-only retirement candidates (not deleted):
 Keep `main` and `upsellio-deploy`. Reconcile the four historical open PRs
 individually; do not merge obsolete redesigns wholesale. This branch inventory
 does not authorize removing live templates, plugins or backup copies.
+
+## Canonical templates and production inventory (2026-12-12)
+
+The live DevOps Bridge 2.0.0 reported http_ok, no pending release and no
+recovery requirement. All 93 allowlisted hashes match the existing baseline
+at revision 64af9b69bc693fe701f3d8ce04c06c99123f307c. This is not a full
+filesystem inventory and does not establish parity with main.
+
+The WordPress page inventory returned 24 published pages and one draft
+(excluding trash). Among the four legacy selectable template aliases, only
+template-blog-v4-alt.php is assigned (blog, page 302). The main-branch alias
+requires ups-blog-core.php, which requires home.php; the alias's variant
+variable is not read by the main-branch home.php. These are compatibility
+wrappers, not evidence of four independently rendered designs.
+
+For new assignments the canonical choices are front-page.php,
+ups-blog-core.php and page-kontakt.php. The registry suppresses the four
+legacy selectable aliases and the direct home.php selectable alias, while
+preserving an existing page's assigned alias. WordPress's native home.php
+routing, physical wrappers and existing page metadata are not changed.
+The change is intentionally not a production deployment: functions.php is
+not in the current bridge inventory, and live wrapper bytes and plugin
+dependencies have not been verified. A fresh public blog smoke test was
+not available. Do not remove aliases or migrate page 302 before verifying
+live source, rendering, filters, pagination, canonical URLs and rollback.
+
+Jetpack Backup did not return backup facts (unavailable, no_site_found).
+This is not evidence that hosting backups do not exist. Do not remove
+rollback installers or backup themes without an independent recovery path.
+The v3 production and preview plugins are still active; their exact source
+has not been recovered. Do not publish production source archives or
+configuration exports to the public repository.
