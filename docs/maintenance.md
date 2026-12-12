@@ -317,3 +317,60 @@ pending migration of its diagnostics and backup-dependent rollback.
 Definitions SEO Bridge remains active pending template, migration and REST
 regression review. The GitHub repository is still public, so private source
 and recovery packages were not committed.
+
+## Definitions SEO consolidation (2026-12-12)
+
+Upsellio SEO Tools 1.1.0 is installed and active on production. Its previous
+three Rank Math module directories are byte-identical to 1.0.0. The fourth
+module is recovered Definitions SEO Bridge 1.0.2. Its two templates,
+calculator PHP, CSS and JavaScript are byte-identical to the recovered files.
+The loader gives the active predecessor priority, preserving existing global
+upsdef functions. The module does not register the historical automatic
+activation migration. The existing nonce-protected explicit administrator
+migration remains available. Separate probe cache keys and verification query
+values force fresh diagnostic requests after migration.
+
+Local validation: 9 PHP lint checks, 3 JavaScript syntax checks, 16 legacy
+activation combinations with actual recovered modules and mocked WordPress
+functions, metadata permission callback, public view filtering, template
+dispatch and DefinedTerm/DefinedTermSet output, 20-entry calculator map and
+10 JavaScript calculation/validation assertions. No full WordPress browser
+environment was used for these tests.
+
+The package was updated in place while the standalone Definitions SEO Bridge
+remained active. First deactivation returned a Jetpack timeout; readback
+showed both plugins still active. A second attempt succeeded and WordPress
+reported reachability. Standalone Definitions SEO Bridge is now inactive,
+not uninstalled. There are 8 active and 9 inactive plugins.
+
+Fresh authenticated REST diagnostics confirmed 71/71 complete definition
+metadata records, 20 calculators, no unmatched authored definition links,
+71 archive cards and 71 DefinedTermSet terms. Three individual definition
+URLs (SEO, CPC, Canonical) and the glossary archive returned HTTP 200, one
+title, one H1, one description, matching canonical, expected schema and
+no reported JSON errors. Individual pages contained the contact form;
+only CPC had the expected calculator. Seven metadata values, stored scores,
+publication statuses and modification dates of the three sampled definitions
+were unchanged. View-context CPC did not expose protected metadata or
+diagnostics. Stored score range remained 65–77; no recalculation or score
+write was performed. These probes are HTML/REST checks, not browser interaction
+or form-submission tests.
+
+Bridge 2.0.1 remained http_ok; 93 theme checksums matched the prior baseline,
+29 CRM diagnostic records remained available, all automatic scopes remained
+enabled and the deployment manifest was idle.
+
+Private SEO Tools 1.1.0 ZIP SHA-256:
+bfafe6924697bd49732cfe0e17880f6ae2158de0823c5412d41dac12814dc2db
+
+Keep the previous private 1.0.0 package and the original standalone plugin.
+Do not reactivate the standalone plugin while the consolidated definition
+module is loaded: both declare the same global symbols. Rollback requires
+restoring SEO Tools 1.0.0 first and reviewing the standalone activation
+migration (it can fill empty metadata and update the migration report), then
+reactivating the standalone plugin in a controlled maintenance window.
+Do not run the migration simply to verify the screen. Keep old directories
+until browser tests of glossary filtering, calculators, layout, lead delivery
+and native Rank Math editor pass. No private recovered code or package was
+committed to the public repository. SEO Fixed Release remains active pending
+safe rollback/diagnostic migration.
