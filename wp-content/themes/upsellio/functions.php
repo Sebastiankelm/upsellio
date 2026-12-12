@@ -129,13 +129,22 @@ require_once get_template_directory() . "/inc/template-assets.php";
 function upsellio_get_forced_page_templates()
 {
     return [
-        "front-page.php" => "Upsellio - Strona Glowna v2 (Core)",
-        "ups-blog-core.php" => "Upsellio - Blog v4 (Core)",
-        "page-kontakt.php" => "Upsellio - Kontakt v5 (Core)",
-        "template-home-v2.php" => "Upsellio - Strona Glowna v2 (Selectable)",
-        "template-blog-v4.php" => "Upsellio - Blog v4 (Classic)",
-        "template-blog-v4-alt.php" => "Upsellio - Blog v4 (Alt)",
-        "template-kontakt-v5.php" => "Upsellio - Kontakt v5 (Selectable)",
+        "front-page.php" => "Upsellio - Strona główna",
+        "ups-blog-core.php" => "Upsellio - Blog",
+        "page-kontakt.php" => "Upsellio - Kontakt",
+    ];
+}
+
+// Compatibility aliases are kept on disk until live dependencies and rollback
+// requirements have been verified. Do not offer them for new assignments.
+function upsellio_legacy_page_template_aliases()
+{
+    return [
+        "template-home-v2.php" => "front-page.php",
+        "template-blog-v4.php" => "ups-blog-core.php",
+        "template-blog-v4-alt.php" => "ups-blog-core.php",
+        "template-kontakt-v5.php" => "page-kontakt.php",
+        "home.php" => "ups-blog-core.php",
     ];
 }
 
@@ -149,6 +158,8 @@ function upsellio_register_forced_page_templates($post_templates, $theme = null,
         return $post_templates;
     }
 
+    $legacy = upsellio_legacy_page_template_aliases();
+    $assigned = $post instanceof WP_Post ? (string) get_page_template_slug($post) : "";
     $clean_templates = [];
     foreach ((array) $post_templates as $template_file => $template_label) {
         $template_file = (string) $template_file;
@@ -161,10 +172,20 @@ function upsellio_register_forced_page_templates($post_templates, $theme = null,
             continue;
         }
 
+        if (isset($legacy[$template_file]) && $template_file !== $assigned) {
+            continue;
+        }
         $clean_templates[$template_file] = $template_label;
     }
 
-    return array_merge($clean_templates, upsellio_get_forced_page_templates());
+    // Preserve the currently assigned legacy option for existing pages, even
+    // when the theme cache does not include it. No database writes occur here.
+    $canonical = upsellio_get_forced_page_templates();
+    if (isset($legacy[$assigned], $canonical[$legacy[$assigned]])) {
+        $clean_templates[$assigned] = $canonical[$legacy[$assigned]] . " (dotychczasowe przypisanie)";
+    }
+
+    return array_merge($clean_templates, $canonical);
 }
 add_filter("theme_page_templates", "upsellio_register_forced_page_templates", 20, 4);
 
