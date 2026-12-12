@@ -20,3 +20,30 @@ Disabled by default, including pushes to main. It runs only on a manual workflow
 ## Bridge source
 
 The installed bridge source must be recovered and reviewed before changing or replacing the plugin itself. This configuration change does not replace it or expand its permissions.
+
+### Temporary source recovery (administrator only)
+
+The live 2.0.0 bridge reports hashes for 93 allowed theme files, not plugin source
+or a complete filesystem inventory. On 2026-12-12 the CRM diagnostic reported
+inc/crm-app/render.php at 665736 bytes; its exact Git blob was not found in
+GitHub. The single-release CRM diagnostic did not report a persistent backup.
+Do not overwrite unexplained hashes or remove rollback installers.
+
+The source-only utility in tools/source-recovery/upsellio-source-recovery/ is
+a separate, temporary WordPress plugin. Package that directory as a ZIP; install
+and activate only after review, then use Tools > Upsellio Source Recovery.
+An administrator must explicitly request a private download using a nonce.
+It exports only selected Upsellio plugin source directories and selected theme
+files, with a SHA-256/Git blob manifest, exclusions and missing paths. No public
+endpoint, remote upload, database export, arbitrary path parameter, deployment,
+or changes to existing plugin code. It requires PHP ZipArchive or PharData and
+a writable private temporary directory. Limits: 2000 files, 8 MiB each, 64 MiB total.
+
+Treat the resulting archive as confidential. It is not a complete backup;
+filename exclusions cannot guarantee absence of embedded secrets. Inspect the
+archive privately and compare its manifest to live diagnostic hashes. Never
+commit the archive or unreviewed recovered source to the public repository.
+Disable and remove the temporary helper once recovery is finished. Do not
+replace the live Bridge or v3 plugin until their source and recovery paths have
+been verified. Test production rendering, lead capture, CRM permissions, offers
+and rollback separately.

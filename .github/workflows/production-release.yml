@@ -52,6 +52,10 @@ jobs:
           php -n tests/public-editorial-contract.php /tmp/upsellio-public-editorial.js
           php -n tests/blog-reading-contract.php
           php -n tests/canonical-template-registry-contract.php
+          php -l tools/source-recovery/upsellio-source-recovery/upsellio-source-recovery.php
+          fixture=$(mktemp -d)
+          trap 'rm -rf -- "$fixture"' EXIT
+          php tests/source-recovery-contract.php "$fixture"
           php -n -l wp-content/themes/upsellio/inc/crm-app/core.php
           php -n tests/web-lead-center-contract.php /tmp/upsellio-web-forms.js
           php -n tests/crm-regression-smoke.php
