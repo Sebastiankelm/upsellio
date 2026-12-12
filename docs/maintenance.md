@@ -374,3 +374,49 @@ until browser tests of glossary filtering, calculators, layout, lead delivery
 and native Rank Math editor pass. No private recovered code or package was
 committed to the public repository. SEO Fixed Release remains active pending
 safe rollback/diagnostic migration.
+
+## DevOps Bridge 2.0.2: manual asset lifecycle and SEO diagnostics (2026-12-12)
+
+The recovered 2.0.1 package was extended privately and installed in place
+as 2.0.2. The new schema-2 protocol supports explicit add, replace and delete
+operations on CSS/JS in existing theme asset directories. Enumerated backend
+paths are excluded. Schema 2 always requires manual approval, protected
+branches, immutable reviewed commit ancestry, exact before/after hashes,
+safe regular paths, a private vault and persisted recovery journal. Add uses
+a no-clobber filesystem link, deletion requires an absent path in the reviewed
+commit, and rollback supports both restored deleted assets and removal of
+newly created ones. Schema 1 and its automatic scope settings are preserved.
+See production-cicd.md for the manifest builder and operating procedure.
+
+Local PHP fixture tests used actual isolated filesystem operations, simulated
+GitHub and WordPress functions, and covered schema-1 compatibility, schema-2
+validation, manual-only gating, branch protection, permissions, remote path
+absence, symlinks, historical SEO lock, add/delete/replace, conflicting edits,
+rollback, HTTP health failure, SEO diagnostics and REST permissions.
+All three PHP files passed lint. No real production asset changes were
+submitted; the new live write and rollback paths still need a scoped smoke test.
+
+The live preflight confirmed an idle queue, Bridge 2.0.1 and no pending
+recovery. Updating the plugin succeeded. Live readback reported 2.0.2,
+http_ok, schemas [1,2], manual add/replace/delete and automatic asset operations
+disabled. All 93 theme checksums matched the existing production baseline;
+29 CRM diagnostics remained available; all previously enabled automatic
+scopes were preserved. The new diagnostic keys were absent in view context.
+The deployment manifest remained idle.
+
+The new SEO diagnostic confirmed a historical backup in the database with
+four valid baseline payloads and no existing historical lock. The current
+cities-seed.php and definitions-seed.php match the historical release.
+technical-seo.php and seo-indexing-fixes.php differ from it. Therefore
+rollback_ready=false. The legacy SEO Fixed Release 1.0.0 remains active:
+the new module only validates that legacy backup; it does not yet execute
+its recovery operation. Do not reactivate or run the historical installer
+to inspect the backup or force a rollback over newer files.
+
+Private Bridge 2.0.2 ZIP SHA-256:
+bea2f909e571ff48863f15bae5b192aab09f743a585da563b610234e9a986a5f
+
+Preserve the 2.0.1 private package for recovery from a plugin update. Do not
+downgrade while a schema-2 journal needs recovery. The private implementation
+and backup bytes have not been committed to the public repository. The new
+repository-side generator and its tests are independent of private code.
