@@ -1,0 +1,181 @@
+name: One-shot encrypted production code backup
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/upsellio-ssh-code-backup-once.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upsellio-production-code-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SSH_HOST: ${{ secrets.UPSELLIO_SSH_HOST }}
+      SSH_USER: ${{ secrets.UPSELLIO_SSH_USER }}
+      SSH_KEY: ${{ secrets.UPSELLIO_SSH_PRIVATE_KEY }}
+      SSH_HOST_KEYS: ${{ secrets.UPSELLIO_SSH_KNOWN_HOSTS }}
+      SSH_PORT: ${{ vars.UPSELLIO_SSH_PORT || '22' }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - name: Validate backup prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$SSH_KEY" && test -n "$SSH_HOST_KEYS" || {
+            echo "::error::Production SSH secrets are missing."
+            exit 1
+          }
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$SSH_USER" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]]
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          command -v openssl >/dev/null
+          command -v git >/dev/null
+          command -v split >/dev/null
+
+      - name: Configure authenticated SSH
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/upsellio_backup"
+          printf '%s\n' "$SSH_HOST_KEYS" > "$HOME/.ssh/upsellio_known_hosts"
+          cat > "$HOME/.ssh/config" <<EOF
+          Host upsellio-prod
+            HostName $SSH_HOST
+            User $SSH_USER
+            Port $SSH_PORT
+            IdentityFile ~/.ssh/upsellio_backup
+            UserKnownHostsFile ~/.ssh/upsellio_known_hosts
+            StrictHostKeyChecking yes
+            BatchMode yes
+            IdentitiesOnly yes
+            ConnectTimeout 15
+          EOF
+          chmod 600 "$HOME/.ssh/config" "$HOME/.ssh/upsellio_backup" "$HOME/.ssh/upsellio_known_hosts"
+          ssh upsellio-prod 'printf "ssh-ok\n"'
+
+      - name: Stream and encrypt production code snapshot
+        id: snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/upsellio-backup"
+          ARCHIVE="$RUNNER_TEMP/upsellio-backup/upsellio-production-code.tar.gz.enc"
+
+          # The encryption passphrase never enters the repository or logs.
+          # It is deterministically derived from the existing production SSH private key,
+          # so the same protected GitHub secret can be used to restore this snapshot.
+          BACKUP_PASS="$(printf '%s' "$SSH_KEY" | sha256sum | awk '{print $1}')"
+          echo "::add-mask::$BACKUP_PASS"
+          export BACKUP_PASS
+
+          ssh upsellio-prod 'set -eu
+            ROOT="$HOME/domains/upsellio.pl/public_html"
+            LOCK="$HOME/.upsellio-deploy/lock"
+            test -d "$ROOT"
+            test -f "$ROOT/wp-config.php"
+            test -d "$ROOT/wp-admin"
+            test -d "$ROOT/wp-includes"
+            test -d "$ROOT/wp-content"
+            test -d "$HOME/.upsellio-deploy"
+            command -v tar >/dev/null
+            command -v flock >/dev/null
+            cd "$ROOT"
+            flock -s "$LOCK" tar --one-file-system               --exclude="./.git"               --exclude="./wp-content/uploads"               --exclude="./wp-content/cache"               --exclude="./wp-content/upgrade"               --exclude="./wp-content/backups"               --exclude="./wp-content/ai1wm-backups"               --exclude="./wp-content/wflogs"               --exclude="./wp-content/litespeed"               --exclude="./error_log"               -czf - .
+          ' | openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 -pass env:BACKUP_PASS > "$ARCHIVE"
+
+          test -s "$ARCHIVE"
+          BYTES="$(stat -c '%s' "$ARCHIVE")"
+          if [ "$BYTES" -gt 1610612736 ]; then
+            echo "::error::Encrypted source snapshot exceeds the 1.5 GiB safety limit."
+            exit 1
+          fi
+
+          FILE_COUNT="$(
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASS -in "$ARCHIVE"               | tar -tzf -               | wc -l               | tr -d ' '
+          )"
+          SHA256="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+          echo "bytes=$BYTES" >> "$GITHUB_OUTPUT"
+          echo "file_count=$FILE_COUNT" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Persist encrypted snapshot on dedicated GitHub branch
+        shell: bash
+        env:
+          SNAPSHOT_BYTES: ${{ steps.snapshot.outputs.bytes }}
+          SNAPSHOT_FILES: ${{ steps.snapshot.outputs.file_count }}
+          SNAPSHOT_SHA256: ${{ steps.snapshot.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ARCHIVE="$RUNNER_TEMP/upsellio-backup/upsellio-production-code.tar.gz.enc"
+          WORK="$RUNNER_TEMP/upsellio-git-backup"
+          PARTS="$RUNNER_TEMP/upsellio-parts"
+          mkdir -p "$WORK" "$PARTS"
+
+          # Keep each Git object comfortably below GitHub's hard per-file limit.
+          split -b 40M -d -a 4 "$ARCHIVE" "$PARTS/part-"
+
+          cd "$WORK"
+          git init -q
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          if git ls-remote --exit-code origin refs/heads/production-code-backups >/dev/null 2>&1; then
+            git fetch --depth=1 origin production-code-backups
+            git checkout -q -B production-code-backups FETCH_HEAD
+          else
+            git checkout -q --orphan production-code-backups
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          STAMP="$(date -u +'%Y%m%dT%H%M%SZ')"
+          DEST="backups/$STAMP-$GITHUB_SHA"
+          mkdir -p "$DEST"
+          cp "$PARTS"/part-* "$DEST/"
+
+          {
+            echo "schema=1"
+            echo "created_utc=$STAMP"
+            echo "source=upsellio.pl production webroot"
+            echo "source_root=~/domains/upsellio.pl/public_html"
+            echo "source_commit_trigger=$GITHUB_SHA"
+            echo "encrypted_archive_bytes=$SNAPSHOT_BYTES"
+            echo "archive_entries=$SNAPSHOT_FILES"
+            echo "encrypted_archive_sha256=$SNAPSHOT_SHA256"
+            echo "encryption=AES-256-CBC PBKDF2-SHA256 200000 iterations"
+            echo "key_source=SHA-256 of protected UPSELLIO_SSH_PRIVATE_KEY secret"
+            echo "excluded_non_code=wp-content/uploads, caches, upgrade staging, backup directories, logs"
+            echo "chunks:"
+            (cd "$DEST" && sha256sum part-*)
+          } > "$DEST/manifest.txt"
+
+          git add "$DEST"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Encrypted production code backup $STAMP"
+
+          AUTH="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          echo "::add-mask::$AUTH"
+          git -c "http.extraHeader=Authorization: Basic $AUTH" push origin HEAD:refs/heads/production-code-backups
+          unset AUTH
+
+          echo "Backup path: $DEST"
+          echo "Encrypted bytes: $SNAPSHOT_BYTES"
+          echo "Archive entries: $SNAPSHOT_FILES"
+          echo "Encrypted SHA-256: $SNAPSHOT_SHA256"
+
+      - name: Remove temporary credentials
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$HOME/.ssh/upsellio_backup" "$HOME/.ssh/upsellio_known_hosts" "$HOME/.ssh/config"
+          rm -rf "$RUNNER_TEMP/upsellio-backup" "$RUNNER_TEMP/upsellio-parts" "$RUNNER_TEMP/upsellio-git-backup"
