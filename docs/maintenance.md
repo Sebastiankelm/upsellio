@@ -225,3 +225,46 @@ scores. Avoid score writes during smoke tests. Rollback: deactivate the
 consolidated package first, then reactivate the three original plugins.
 Do not uninstall the legacy packages until these checks pass. Preserve the
 private installation package and recovered source outside this public repo.
+
+## DevOps CRM diagnostics migration (2026-12-12)
+
+Upsellio DevOps Bridge 2.0.1 is installed and active on production. Its
+deployment engine, existing options, activation migration and cron logic
+remain unchanged from the recovered 2.0.0 source. The added independent
+read-only module uses a checksum-pinned manifest of 29 historical CRM paths,
+without the old release payload or its file-writing activation hook.
+
+The module exposes upsellio_crm_diagnostics_v2 in the existing authenticated
+page-947 edit response and supplies the legacy diagnostics and saved status
+keys when the old one-shot installer is inactive. It checks site identity,
+the exact REST route, edit context and administrator/theme/post capabilities.
+Local tests covered all 29 file records, exact/CRLF/mismatch classifications,
+permission gates, coexistence, missing/oversize files and symlink rejection.
+
+Production preflight confirmed the deployment manifest was idle. The plugin
+was updated in place; old and new diagnostics were then compared in the same
+REST response and matched all 29 file records exactly. The CRM Fixed Release
+Installer 0.1.3 was deactivated, not uninstalled. Subsequent readback
+confirmed both legacy keys still work, 29/29 diagnostics, no diagnostic keys
+in view context, all 93 theme checksums matching the historical production
+baseline, and unchanged automatic CRM, offer and SEO settings. WordPress
+reported reachability and 11 active plugins. The Bridge reported http_ok
+and no recovery requirement; no theme files were deployed.
+
+27 CRM files match the old release; inc/crm-app/core.php and
+inc/crm-app/render.php differ from that historical release. This is not a
+reason to restore older code. The release companion, Offer Release and SEO
+Fixed Release remain active pending rollback/dependency review.
+
+Private package SHA-256:
+- DevOps Bridge 2.0.1 ZIP: 5c68021cb32779cee28b6fa89ca9aa351e0248485b61413d1698b8be1fd82d3b
+- Recovered DevOps Bridge 2.0.0 ZIP: 62529b721519570fdcb2f25ed766c735dc964e5a8c287c27bbac2027236af3db
+
+Keep both private packages; no recovered plugin source was published to
+this public repository. If the new module requires rollback, restore the
+private 2.0.0 ZIP in place after confirming no pending deployment or recovery,
+then verify options, scheduling and status. That rollback loses the migrated
+diagnostic module. Do not reactivate the old one-shot installer solely to
+restore diagnostics: activation runs its fixed-release write procedure.
+A fresh full browser CRM/offer test and an actual controlled deployment test
+are still outstanding. Do not claim they passed based on REST or HTTP status.
