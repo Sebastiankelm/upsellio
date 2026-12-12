@@ -1,5 +1,5 @@
 # Upsellio chat integration
-Production: https://upsellio.pl. Upsellio DevOps Bridge 2.0.0 is installed and active (verified 2026-12-12), alongside the existing Rank Math bridge.
+Production: https://upsellio.pl. Upsellio DevOps Bridge 2.0.1 is installed and active (verified 2026-12-12), alongside the existing Rank Math bridge.
 ## Setup
 Open https://upsellio.pl/wp-admin/tools.php?page=upsellio-devops-bridge as administrator. Preserve the existing private 0700 backup directory. Global automatic deployment is opt-in. CRM, offer and SEO automation require separate opt-ins. Enable every applicable live scope for shared files; both CRM and offer opt-ins are required for shared CRM/offer paths. Automatic backend deployment additionally requires GitHub branch protection on both main and upsellio-deploy. Verify trusted repository writers, required review/checks and branch restrictions before enabling. The upgrade does not turn on backend automation by itself.
 ## Deployment protocol
@@ -13,3 +13,5 @@ Read and write SEO fields using WordPress content-items-get/update with post_typ
 
 ## Source recovery boundary
 The bridge reports hashes for 93 allowlisted theme files as of 2026-12-12, not full source or plugin files. See docs/production-cicd.md on main for the reviewed source recovery procedure. Never upload private recovery archives to this public repository. Existing v2 plugin source and all server-side limits still require independent verification; this README change does not modify production or the manifest.
+
+Bridge 2.0.1 adds read-only CRM diagnostics under meta.upsellio_crm_diagnostics_v2 in the authenticated edit response for page 947. Legacy diagnostic keys remain available after deactivation of the old one-shot installer. No deployment scopes or write protocol have changed.
