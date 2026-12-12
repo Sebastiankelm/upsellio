@@ -68,7 +68,7 @@ def inventory(root, base):
         local_ahead = None
         if local_exists:
             local_ahead = int(git(root, "rev-list", "--count", ref + ".." + local_ref))
-        if short in {"main", "upsellio-deploy"} or ref == base:
+        if short in {"main", "upsellio-deploy"} or short.startswith("production-code-backups") or ref == base:
             state = "protected"
         elif ahead or local_ahead:
             state = "unique-history-review"
