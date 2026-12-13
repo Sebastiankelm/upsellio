@@ -1,6 +1,6 @@
 # Production CI/CD — upsellio.pl
 
-The default production transport is the installed WordPress Upsellio DevOps Bridge 2.0.2. GitHub Actions validates code only; a successful validation is not evidence of a production deployment. No SSH is needed. Do not run the legacy transport concurrently.
+The default production transport is the installed WordPress Upsellio DevOps Bridge 2.0.3. GitHub Actions validates code only; a successful validation is not evidence of a production deployment. No SSH is needed. Do not run the legacy transport concurrently.
 
 ## Chat-driven release (schema 1, no SSH)
 
@@ -127,3 +127,59 @@ rollback readiness. Live readback found all four backups valid, two current
 files differing from the historical release and rollback_ready=false. Keep
 the original SEO Fixed Release plugin and backup until its recovery path is
 safely replaced. No old SEO release or database migration was run.
+
+## Manual code replacement (Bridge 2.0.3, schema 3)
+
+Schema 3 supports only existing regular files from an explicit server-side
+allowlist: seven additional theme PHP entry points and 63 files belonging to
+SEO Tools and v3 Production. One component per release, at most eight
+replacements and 1 MiB per file. No add/delete, directory creation, arbitrary
+plugin installation, Bridge self-update or database migration. Schema 1 and
+2 retain their existing restrictions. Schema 3 is never automatic.
+
+Before publishing any recovered source, make the repository private and
+review files for embedded secrets. The server verifies repository privacy,
+protected main and request branches, reviewed commit ancestry, permissions,
+private backup vault, exact before/after hashes and PHP lint. Plugin writes
+also require update_plugins. The administrator must confirm independently
+tested hosting recovery in the approval form: a PHP runtime error could
+prevent WordPress and Bridge from booting. Syntax lint alone cannot establish
+runtime compatibility or prevent database side effects.
+
+Use the fresh authenticated code_inventory.files_sha256 under
+meta.upsellio_devops_status, not the original 93-file baseline, for the new
+paths. Plan entries must contain path, op (replace), before. Paths are relative
+to the theme or start with plugins/upsellio-seo-tools/ or
+plugins/upsellio-v3-production/; remote plugin files live under wp-content/.
+The inventory is a bounded allowlist, not a complete filesystem scan.
+
+In a trusted authenticated clone with current origin/main:
+
+```bash
+umask 077
+python3 tools/deploy/build-code-manifest.py \
+  --commit <reviewed-main-commit> --request-id <unique-request-id> \
+  --plan ../private-code-plan.json --live-status ../private-live-status.json \
+  > ../reviewed-code-manifest.json
+```
+
+The generator is read-only. It checks commit ancestry, exact candidate Git
+blob bytes, independently reviewed live hashes, component boundaries and
+PHP lint availability. It does not independently establish remote repository
+privacy, branch protection, functional compatibility or a tested hosting
+recovery path; the server and operator must check these before execution.
+The manifest uses the same four top-level keys and per-file keys as schema 2,
+with schema=3 and op=replace; both hashes are required.
+
+Do not publish while the repository is public or another request is pending.
+Review and explicitly approve in the administrator tools screen. Verify
+request identity, checksums and scoped functionality after execution, and
+only then clear the exact consumed request. If the site fails to boot, use
+independent hosting recovery. Do not downgrade Bridge while a schema-3
+journal requires recovery.
+
+The 2.0.3 plugin upgrade was verified on production with 70/70 additional
+paths present, all previous 93 hashes unchanged, 29 CRM diagnostic records,
+valid historical SEO backup but rollback_ready=false, and idle queue.
+Actual schema-3 production writes and independent hosting recovery have not
+been tested. The private repo gate currently prevents their use.
