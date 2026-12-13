@@ -1,5 +1,5 @@
 # Upsellio chat integration
-Production: https://upsellio.pl. Upsellio DevOps Bridge 2.0.2 is installed and active (verified 2026-12-12), alongside the existing Rank Math bridge.
+Production: https://upsellio.pl. Upsellio DevOps Bridge 2.0.3 is installed and active (verified 2026-12-12), alongside the existing Rank Math bridge.
 ## Setup
 Open https://upsellio.pl/wp-admin/tools.php?page=upsellio-devops-bridge as administrator. Preserve the existing private 0700 backup directory. Global automatic deployment is opt-in. CRM, offer and SEO automation require separate opt-ins. Enable every applicable live scope for shared files; both CRM and offer opt-ins are required for shared CRM/offer paths. Automatic backend deployment additionally requires GitHub branch protection on both main and upsellio-deploy. Verify trusted repository writers, required review/checks and branch restrictions before enabling. The upgrade does not turn on backend automation by itself.
 ## Deployment protocol (schema 1)
@@ -20,3 +20,22 @@ Bridge 2.0.1 adds read-only CRM diagnostics under meta.upsellio_crm_diagnostics_
 The new protocol is limited to CSS/JS regular files in existing css/, js/, assets/css/ and assets/js/ directories, excluding enumerated backend scope files. It is never executed automatically. Use an explicitly reviewed commit on main, at most 12 operations, 1 MiB per file, and the same 32 KiB manifest cap. Four top-level keys remain schema (integer 2), request_id, commit, files. Each file entry has exactly path, op, before, after: add has null before; delete has null after; replace has distinct 64-hex SHA-256 values. A delete must be absent in the reviewed commit. Both branches must be protected. The administrator must check and approve the manifest in the existing DevOps tools screen. The server verifies exact live state, including absence for additions, and writes a private recovery journal. No PHP additions/deletions, plugin writes or directory creation. Use the read-only generator in tools/deploy/build-asset-manifest.py on main; see docs/production-cicd.md. A missing hash in the capped inventory is not proof of absence. Do not delete referenced assets or downgrade to 2.0.1 while a schema-2 journal requires recovery. Live schema-2 operations remain untested on production.
 
 Read-only meta.upsellio_seo_diagnostics_v2 in the authenticated edit response for page 947 validates the four historical SEO backup entries and reports drift and rollback readiness. No backup bytes are exposed and the module cannot execute the historical SEO rollback.
+
+## Manual-only schema 3 (Bridge 2.0.3)
+Existing regular files only: seven extra theme PHP paths and explicit files in
+SEO Tools and v3 Production. One component per release, at most eight
+replacements, 1 MiB per file, 32 KiB manifest. The same four top-level keys
+as schema 2; schema=3, each entry has path, op=replace, before and after
+(distinct 64-hex SHA-256 values). Use fresh authenticated
+meta.upsellio_devops_status.code_inventory.files_sha256. Plugin paths are
+plugins/upsellio-seo-tools/... or plugins/upsellio-v3-production/...;
+remote blobs are under wp-content/. The explicit server allowlist is
+authoritative. Private repository and protected branches are mandatory.
+Administrator approval and independently tested hosting recovery confirmation
+are mandatory; plugin paths also require update_plugins permission.
+No auto-execution, add/delete, directory creation, arbitrary plugin install,
+activation, Bridge self-update or database migration. PHP lint is not a
+runtime compatibility test. See docs/production-cicd.md and
+tools/deploy/build-code-manifest.py on main. Never publish recovered private
+source here while the repository is public. Production schema-3 writes are
+untested; do not downgrade with a pending schema-3 journal.
