@@ -420,3 +420,39 @@ Preserve the 2.0.1 private package for recovery from a plugin update. Do not
 downgrade while a schema-2 journal needs recovery. The private implementation
 and backup bytes have not been committed to the public repository. The new
 repository-side generator and its tests are independent of private code.
+
+## DevOps Bridge 2.0.3 (2026-12-13)
+
+Privately recovered Bridge 2.0.2 was extended and upgraded in place.
+Schema 3 is a manual replacement-only protocol for seven extra theme
+paths, thirteen SEO Tools files and fifty v3 Production files. All 70
+paths were present in the authenticated production inventory. The original
+93 checksums matched the earlier baseline. Private source bytes were not
+committed. Schema 3 requires a private repository, protected branches,
+one component per request, exact hashes, PHP lint for PHP files, admin
+approval with independent hosting recovery confirmation, and additional
+plugin update permission for plugin paths. Self-update, arbitrary paths,
+additions, deletions and plugin activation are excluded.
+
+The local PHP fixture used actual isolated files and mocked GitHub and
+WordPress calls. It exercised schema 1/2/3 replacement and restore,
+public-repository rejection, manual-only gating, plugin permissions,
+PHP syntax rejection, health-failure rollback, mixed component rejection,
+unsafe/self-update paths, and code inventory. All three PHP source files
+passed lint and the ZIP passed integrity checks. No schema-3 production
+writes or host-level recovery tests were performed. The live readback
+showed 2.0.3 http_ok, all previous automatic scopes preserved, no recovery
+flag, 29 CRM diagnostic records, eight active plugins, idle manifest and
+no diagnostic keys in the sampled REST view response.
+
+SEO backup validation now requires all four expected entries. Production
+reports valid backup but rollback_ready=false. The legacy SEO Fixed
+Release remains active; no historic file restoration was attempted.
+
+Private Bridge 2.0.3 ZIP SHA-256:
+c3d3b89d5e45b61579de56e9d84f06d4c7e65c9f58cf7d987e7e5575a0b974a4
+
+Keep the private 2.0.2 rollback package. Never downgrade with a pending
+schema-3 recovery journal. Repository remains public, blocking schema 3
+execution; do not bypass the private-repository requirement. See the
+updated production-cicd.md and read-only code manifest generator.
