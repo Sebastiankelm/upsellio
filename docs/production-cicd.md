@@ -1,6 +1,6 @@
 # Production CI/CD — upsellio.pl
 
-The default production transport is the installed WordPress Upsellio DevOps Bridge 2.0.3. GitHub Actions validates code only; a successful validation is not evidence of a production deployment. No SSH is needed. Do not run the legacy transport concurrently.
+The default production transport is the installed WordPress Upsellio DevOps Bridge 2.0.4. GitHub Actions validates code only; a successful validation is not evidence of a production deployment. No SSH is needed. Do not run the legacy transport concurrently.
 
 ## Chat-driven release (schema 1, no SSH)
 
@@ -183,3 +183,54 @@ paths present, all previous 93 hashes unchanged, 29 CRM diagnostic records,
 valid historical SEO backup but rollback_ready=false, and idle queue.
 Actual schema-3 production writes and independent hosting recovery have not
 been tested. The private repo gate currently prevents their use.
+
+## Release history and private package preflight (Bridge 2.0.4)
+
+The existing Tools > Upsellio DevOps screen displays up to 50 release events.
+Authenticated edit reads of page 947 expose meta.upsellio_devops_history_v1:
+request ID, commit, schema, file count, result and UTC event timestamp. Only
+the previous last release can be displayed from pre-upgrade state; its date
+is unknown. Future deployment and rollback outcomes are recorded alongside
+the existing journal. No private vault paths or source bytes are exposed.
+History is bounded operational metadata, not a tamper-proof audit log or
+a complete backup. Recovery still targets the current pending or last release.
+
+The read-only recovery inspection checks the journal, backup location and
+hashes, current file hashes, permissions and recovery modes. This is a
+point-in-time check, not authorization or proof that a future restore will
+boot successfully. A fresh check and independent hosting recovery are required
+before actual rollback. No historical rollback or production deployment was
+performed to test this upgrade.
+
+For a separately reviewed private package of Bridge, SEO Tools or v3
+Production, use the local ZIP inspector:
+
+```bash
+umask 077
+python3 tools/deploy/audit-plugin-package.py ../private-package.zip \
+  --slug upsellio-devops-bridge --version 2.0.4 \
+  --sha256 <independently-reviewed-sha256> > ../private-package-report.json
+```
+
+The inspector validates the exact archive SHA-256, one expected top-level
+directory, main plugin header/version, bounded member lengths and counts,
+file types, duplicate/case collisions, paths, CRC reads and per-file hashes.
+It does not extract, execute, upload or install anything. This is structural
+preflight, not a vulnerability scan or code-signing verification. Manually
+review code and secrets, lint in the target PHP version, compare full package
+inventory to the installed version, preserve rollback packages and verify
+host recovery before installation. Package installation remains a separate
+authorized administrator operation. No new server write scopes, arbitrary
+plugin installation or self-update protocol have been added. Schema 3
+continues to require a private repository; the current repository is public.
+
+Production 2.0.4 was installed from the privately reviewed ZIP
+(SHA-256 5790d19ff8dab9c60757a6d5a70d90f2d39d76533cd0f7439a40826b8180f561).
+Three PHP lint checks and ten isolated assertions passed. The first
+post-install authenticated read failed remotely; the retry confirmed http_ok,
+93 baseline hashes unchanged, 70 additional inventory entries, 29 CRM
+diagnostic records, valid historical SEO backup but rollback_ready=false,
+unchanged automatic scopes, and a two-file last-release backup inspection
+with 2/2 checks passed. The sampled public REST response did not contain
+protected fields. Eight active plugins and idle manifest remain unchanged.
+No private plugin implementation was committed here.
