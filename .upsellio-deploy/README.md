@@ -1,5 +1,5 @@
 # Upsellio chat integration
-Production: https://upsellio.pl. Upsellio DevOps Bridge 2.0.3 is installed and active (verified 2026-12-12), alongside the existing Rank Math bridge.
+Production: https://upsellio.pl. Upsellio DevOps Bridge 2.0.4 is installed and active (verified 2026-12-12), alongside the existing Rank Math bridge.
 ## Setup
 Open https://upsellio.pl/wp-admin/tools.php?page=upsellio-devops-bridge as administrator. Preserve the existing private 0700 backup directory. Global automatic deployment is opt-in. CRM, offer and SEO automation require separate opt-ins. Enable every applicable live scope for shared files; both CRM and offer opt-ins are required for shared CRM/offer paths. Automatic backend deployment additionally requires GitHub branch protection on both main and upsellio-deploy. Verify trusted repository writers, required review/checks and branch restrictions before enabling. The upgrade does not turn on backend automation by itself.
 ## Deployment protocol (schema 1)
@@ -39,3 +39,13 @@ runtime compatibility test. See docs/production-cicd.md and
 tools/deploy/build-code-manifest.py on main. Never publish recovered private
 source here while the repository is public. Production schema-3 writes are
 untested; do not downgrade with a pending schema-3 journal.
+
+## Release history and package preflight (2.0.4)
+Authenticated edit reads of page 947 expose meta.upsellio_devops_history_v1:
+up to 50 release events and a point-in-time recovery inspection of the
+current pending or last release. No arbitrary historical restore, vault
+paths or backup bytes. Previous release timestamp is unknown if unavailable.
+Use tools/deploy/audit-plugin-package.py on main for local structural/hash
+validation of a reviewed private ZIP before a separate authorized plugin
+installation. No installation or self-update protocol is added; schema
+1–3 write boundaries are unchanged. See docs/production-cicd.md.
