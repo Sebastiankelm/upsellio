@@ -23,8 +23,8 @@ xml = ET.fromstring(read(BASE + 'sitemap.xml')[1])
 urls = list(dict.fromkeys(n.text for n in xml.findall('.//{*}loc') if re.fullmatch(r'https://upsellio\.pl/[a-zA-Z0-9_/%.-]*',n.text or '') and '/crm-app' not in n.text))
 if not urls: raise RuntimeError('No public URLs')
 print('URL count',len(urls),flush=True)
-sample = [BASE, BASE+'kontakt/', BASE+'marketing-google-ads/',BASE+'blog/',urls[0]]
-for prefix in ['miasta/','definicje/']:
+sample = [BASE, BASE+'kontakt/', BASE+'marketing-google-ads/',BASE+'blog/',urls[0],BASE+'marketing-meta-ads/',BASE+'tworzenie-stron-internetowych/']
+for prefix in ['miasto/','definicje/']:
     sample.extend([u for u in urls if u.startswith(BASE+prefix) and u!=BASE+prefix][:1])
 cli=Path(os.environ['RUNNER_TEMP'])/'lab/node_modules/.bin/lighthouse'
 for url in (urls if mode=='all' else sample):
@@ -41,7 +41,19 @@ for url in (urls if mode=='all' else sample):
             fail={a['id']:a.get('displayValue','') for a in audits.values() if a.get('score') is not None and a['score']<1 and a['scoreDisplayMode']=='binary'}
             nodes={k:[i.get('node',{}).get('selector','')[:130] for i in audits[k].get('details',{}).get('items',[])[:5]] for k in fail}
             metrics={k:round(audits[k].get('numericValue',0),3) for k in ['largest-contentful-paint','first-contentful-paint','total-blocking-time','cumulative-layout-shift','server-response-time','total-byte-weight']}
+            for k in ['color-contrast','errors-in-console','render-blocking-resources','bootup-time','largest-contentful-paint-element','unused-javascript','unused-css-rules','network-requests']:
+                items=audits.get(k,{}).get('details',{}).get('items',[])
+                if k=='network-requests': items=[a for a in items if a.get('resourceType') in ['Font','Stylesheet','Script']]
+                if k not in ('color-contrast','errors-in-console') and url!=BASE: continue
+                if items:
+                    info=[]
+                    for i in items[:25]:
+                        node=i.get('node',{})
+                        info.append([node.get('selector',''),node.get('snippet','')[:160],node.get('explanation','')[:185],i.get('description','')[:200],i.get('url','').split('?')[0],i.get('wastedMs',i.get('total',i.get('transferSize',0)))])
+                    record('detail',[url,k,info])
             record('lab',[url,data['finalDisplayedUrl'],scores,metrics,fail,nodes])
         except Exception as e:
-            record('error',[url,type(e).__name__,getattr(e,'stderr',b'')[:180].decode(errors='replace')])
+            record('error',[url,type(e).__name__,(getattr(e,'stderr',b'') or b'')[:180].decode(errors='replace')])
         time.sleep(1)
+
+if (out/'error.jsonl').exists(): raise SystemExit('Incomplete Lighthouse run')
