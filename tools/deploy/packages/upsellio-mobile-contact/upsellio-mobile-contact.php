@@ -69,7 +69,7 @@ add_action( 'wp_head', static function () {
         transform: none !important;
     }
 }
-@media screen and (max-width: 374px) {
+@media screen and (max-width: 399px) {
     #ups-v3-directory-nav .ups-v3-brandmark > span {
         font-size: 18px !important;
     }
@@ -79,6 +79,18 @@ add_action( 'wp_head', static function () {
     #ups-v3-directory-nav > div:first-child span.hide-s > a.btn {
         padding-inline: 7px !important;
         font-size: 13px !important;
+    }
+}
+@media screen and (max-width: 359px) {
+    #ups-v3-directory-nav .ups-v3-brandmark > span {
+        position: absolute !important;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    #ups-v3-directory-nav .ups-v3-brandmark > svg {
+        width: 32px !important;
     }
 }
 </style>

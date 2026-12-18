@@ -45,7 +45,7 @@ def verify_mobile_release():
 
 
 CHECK = """
-for (const w of [320,360,374,375,390,430,760,761,768,1024,1440]) {
+for (const w of [320,359,360,374,375,390,399,400,430,760,761,768,1024,1440]) {
     const frame = document.createElement('iframe');
     frame.width = w;
     frame.height = 1200;
@@ -60,6 +60,7 @@ for (const w of [320,360,374,375,390,430,760,761,768,1024,1440]) {
     doc.head.appendChild(doc.createElement('style')).textContent = css;
     const after = boxes();
     document.body.dataset.width = w;
+    document.body.dataset.coords = JSON.stringify(after.map(b => [b.x,b.y,b.width,b.height]));
     if (w > 760) {
         if (JSON.stringify(before) !== JSON.stringify(after)) throw Error('desktop changed');
     } else {
