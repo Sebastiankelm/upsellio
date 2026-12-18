@@ -12,7 +12,7 @@ import re
 import stat
 import zipfile
 
-SLUGS = {"upsellio-devops-bridge", "upsellio-seo-tools", "upsellio-v3-production"}
+SLUGS = {"upsellio-devops-bridge", "upsellio-seo-tools", "upsellio-v3-production", "upsellio-mobile-contact"}
 EXTENSIONS = {".php", ".css", ".js", ".json", ".txt", ".md", ".webp", ".png", ".jpg",
               ".jpeg", ".svg", ".woff", ".woff2", ".html"}
 PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*\Z")

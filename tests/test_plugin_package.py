@@ -64,6 +64,13 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "path collision"):
             self.inspect()
 
+    def test_mobile_release(self):
+        import os
+        if os.environ.get('GITHUB_ACTIONS') != 'true':
+            self.skipTest('Full release check runs on GitHub Actions with Chrome and PHP')
+        from mobile_release_check import verify_mobile_release
+        verify_mobile_release()
+
     def test_symlink(self):
         link = zipfile.ZipInfo(SLUG + "/link.php")
         link.create_system = 3
