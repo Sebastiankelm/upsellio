@@ -22,9 +22,12 @@ jobs:
       matrix:
         profile: [mobile, desktop]
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      - name: Fetch audit only, excluding legacy worktrees
+        run: |
+          git init -q
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --no-recurse-submodules --depth=1 origin "$GITHUB_SHA"
+          git checkout "$GITHUB_SHA" -- tools/public-seo
       - run: npm install --prefix "$RUNNER_TEMP/lab" --ignore-scripts --no-audit --no-fund lighthouse@12.8.2
       - run: python3 tools/public-seo/audit.py ${{ matrix.profile }} ${{ inputs.full && 'all' || 'sample' }}
       - uses: actions/upload-artifact@v4
