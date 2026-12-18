@@ -1,0 +1,27 @@
+name: Public sitemap inventory
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/public-inventory.yml'
+      - 'tools/public-seo/inventory.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Fetch audit only, excluding legacy worktrees
+        run: |
+          git init -q
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --no-recurse-submodules --depth=1 origin "$GITHUB_SHA"
+          git checkout "$GITHUB_SHA" -- tools/public-seo
+      - run: python3 tools/public-seo/inventory.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inventory
+          path: reports/page.jsonl
+          retention-days: 7
