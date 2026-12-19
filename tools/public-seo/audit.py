@@ -5,7 +5,7 @@ from urllib.request import urlopen
 from xml.etree import ElementTree as ET
 
 BASE = 'https://upsellio.pl/'
-profile, mode = sys.argv[1:]
+profile, mode, shard = sys.argv[1:]
 assert profile in ('mobile', 'desktop') and mode in ('all','sample')
 out = Path('reports')
 out.mkdir(exist_ok=True)
@@ -27,7 +27,11 @@ sample = [BASE, BASE+'kontakt/', BASE+'marketing-google-ads/',BASE+'blog/',urls[
 for prefix in ['miasto/','definicje/']:
     sample.extend([u for u in urls if u.startswith(BASE+prefix) and u!=BASE+prefix][:1])
 cli=Path(os.environ['RUNNER_TEMP'])/'lab/node_modules/.bin/lighthouse'
-for url in (urls if mode=='all' else sample):
+priority = list(dict.fromkeys(sample+[BASE+i+'/' for i in ['miasta','oferta','realizacje','portfolio','audyt-google-ads','lead-magnety','polityka-prywatnosci']]))
+rest = [url for url in sorted(urls) if url not in priority]
+targets = [u for u in priority if u in urls] if int(shard)==0 else rest[int(shard)-1::15]
+print('Shard',shard,len(targets))
+for url in targets:
     with tempfile.TemporaryDirectory() as work:
         report = Path(work)/'lab.json'
         try:

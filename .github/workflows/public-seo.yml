@@ -1,25 +1,55 @@
-name: Public SEO and Lighthouse
+name: Full Lighthouse verification 2026-12-19
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/public-seo.yml'
-      - 'tools/public-seo/**'
-  workflow_dispatch:
-    inputs:
-      full:
-        type: boolean
-        description: Run both profiles on all canonical sitemap URLs
-        default: false
+  push:
+    branches: ['verify/upsellio-all-20261219']
 permissions:
   contents: read
 jobs:
-  audit:
+  ready:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 12
+    steps:
+      - name: Require updated public markup before taking measurements
+        run: |
+          python3 - <<'PY'
+          import time, urllib.request
+          for _ in range(25):
+              with urllib.request.urlopen('https://upsellio.pl/', timeout=20) as r:
+                  html = r.read().decode()
+              if 'ups-public-contrast' in html and 'ups-font-connect' in html:
+                  print('New markup confirmed')
+                  break
+              time.sleep(20)
+          else:
+              raise SystemExit('Release markup not verified, stop')
+          PY
+  inventory:
+    needs: ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Fetch audit only, excluding legacy worktrees
+        run: |
+          git init -q
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --no-recurse-submodules --depth=1 origin "$GITHUB_SHA"
+          git checkout "$GITHUB_SHA" -- tools/public-seo
+      - run: python3 tools/public-seo/inventory.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inventory
+          path: reports/page.jsonl
+          retention-days: 7
+  audit:
+    needs: ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 8
       matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
         profile: [mobile, desktop]
     steps:
       - name: Fetch audit only, excluding legacy worktrees
@@ -29,10 +59,52 @@ jobs:
           git fetch --no-tags --no-recurse-submodules --depth=1 origin "$GITHUB_SHA"
           git checkout "$GITHUB_SHA" -- tools/public-seo
       - run: npm install --prefix "$RUNNER_TEMP/lab" --ignore-scripts --no-audit --no-fund lighthouse@12.8.2
-      - run: python3 tools/public-seo/audit.py ${{ matrix.profile }} ${{ inputs.full && 'all' || 'sample' }}
+      - run: python3 tools/public-seo/audit.py ${{ matrix.profile }} all ${{ matrix.shard }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: public-seo-${{ matrix.profile }}
+          name: public-seo-${{ matrix.profile }}-${{ matrix.shard }}
           path: reports/*.jsonl
           retention-days: 7
+  summarize:
+    runs-on: ubuntu-latest
+    needs: [audit, inventory]
+    if: always()
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: labs
+      - name: Verify coverage and summarize actual scores
+        run: |
+          python3 - <<'PY'
+          import json, csv, os, pathlib, statistics
+          root=pathlib.Path('labs')
+          urls={json.loads(x)[0] for x in (root/'inventory/page.jsonl').read_text().splitlines()}
+          keys=['performance','accessibility','best-practices','seo']
+          complete=True
+          with open('scores.csv','w',encoding='utf-8-sig',newline='') as f, open(os.environ['GITHUB_STEP_SUMMARY'],'a') as summary:
+              writer=csv.writer(f)
+              writer.writerow(['url','profile']+keys+['lcp_ms','tbt_ms','cls','failed_audits'])
+              for profile in ['mobile','desktop']:
+                  rows={}
+                  for path in root.glob('public-seo-'+profile+'-*/lab.jsonl'):
+                      for line in path.read_text().splitlines():
+                          url,dest,scores,metrics,issues,nodes=json.loads(line)
+                          if url not in urls or dest!=url: continue
+                          rows[url]=scores
+                          writer.writerow([url,profile]+[scores[k] for k in keys]+[metrics[k] for k in ['largest-contentful-paint','total-blocking-time','cumulative-layout-shift']]+[','.join(issues)])
+                  passed=sum(all(v[k]>95 if k=='performance' else v[k]==100 for k in keys) for v in rows.values())
+                  print('##',profile,len(rows),'of',len(urls),'measured,',passed,'meet all targets',file=summary)
+                  for k in keys:
+                      values=[v[k] for v in rows.values()]
+                      if values: print('-',k,'min',min(values),'median',statistics.median(values),'max',max(values),'passing',sum(v>95 if k=='performance' else v==100 for v in values),file=summary)
+                  print(profile,len(rows),len(urls),passed)
+                  complete &= set(rows)==urls
+          if not complete: raise SystemExit('Missing measurements')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-scores
+          path: scores.csv
+          retention-days: 14
