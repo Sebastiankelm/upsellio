@@ -153,3 +153,7 @@ check(strpos(upsellio_navigation_contact_layout($bar, "/realizacje/"), 'href="ma
 $fixture = '<html><head><script src="https://upsellio.pl/wp-content/plugins/upsellio-v3-production/assets/production.js?ver=0.4.26"></script></head><body>Pon.–pt. [godziny - uzupełnij]</body></html>';
 $out = upsellio_navigation_contact_layout($fixture, "/kontakt/");
 check(strpos($out,"8:00–16:00") !== false && strpos($out,'<script defer src=') !== false, "Contact hours and nonblocking script");
+
+$portrait = '<img alt="" src="/v31-3e36483774bba7d6.webp">';
+check(strpos(upsellio_nav_social($portrait), "Szyk i Moda") !== false, "Portrait description");
+check(strpos($nav,"#ups-v3-directory-promo") !== false,"Mobile promotion style");

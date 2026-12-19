@@ -1325,11 +1325,33 @@ body:has(:is(input,textarea,select):focus) .m-bar{visibility:hidden!important}
 .sc-host .ups-real-track{transform:scale(.85)!important;transform-origin:center}
 .sc-host .ups-web-extra{grid-template-columns:minmax(0,1fr);color:#151a17}
 }
+@media(max-width:767px){
+html body #ups-v3-directory-promo,html body #dc-root #ups-v3-directory-promo{display:none!important}
+html:has(#ups-nav-layout) body:has(#ups-nav-contact) h1{font-size:clamp(1.75rem,8vw,2.25rem)!important;line-height:1.09!important;letter-spacing:-.03em!important;overflow-wrap:anywhere}
+html:has(#ups-nav-layout) body:has(#ups-nav-contact) h2{font-size:clamp(1.45rem,6.6vw,1.875rem)!important;line-height:1.16!important;overflow-wrap:anywhere}
+html:has(#ups-nav-layout) body:has(#ups-nav-contact) section[style*="padding"]{padding-block:36px!important}
+html:has(#ups-nav-layout) body:has(#ups-nav-contact) section:has(>.hero){padding-block:30px 38px!important}
+html body .sc-host .hero{gap:22px!important}
+html body :is(.miasta-hero,.defs-hero){padding-block:26px!important}
+html:has(#ups-nav-layout) body:has(#ups-nav-contact) :is(.miasta-lead,.defs-lead,section p:is([style*="font-size: 17px"],[style*="font-size: 18px"],[style*="font-size: 19px"],[style*="font-size: 20px"],[style*="font-size: clamp(17"],[style*="font-size: clamp(18"])){font-size:1rem!important;line-height:1.5!important}
+html body #formularz{gap:18px!important}
+html body #formularz .vis3{gap:16px!important}
+}
 </style>
 UPS_NAV_CSS;
     $script = <<<'UPS_NAV_JS'
 <script id="ups-nav-contact">
 (()=>{
+ const brands={'3e36483774bba7d6':'Szyk i Moda','c09fa8e5c5a16fe1':'WTapes','69bd47baad7caf6b':'Fabryka','a9ca802d102e97c9':'Stylowa Ania'};
+ function portraits(){
+  for(const img of document.querySelectorAll('img[alt=""][src*="/v31-"]')){
+   const brand=brands[img.src.match(/v31-([a-f0-9]+)\.webp/)?.[1]];
+   if(brand)img.alt='Zdjęcie profilowe '+brand;
+  }
+ }
+ portraits();
+ window.addEventListener('load',portraits,{once:true});
+ document.addEventListener('load',e=>{if(e.target instanceof HTMLImageElement&&!e.target.alt&&e.target.src.includes('/v31-'))portraits()},true);
  const mail='mailto:kontakt@upsellio.pl';
  let step='', queued=false;
  function sync(){
@@ -1412,9 +1434,56 @@ UPS_NAV_JS;
             return '<style data-ups-critical="'.$m[1].'">'.$css.'</style>';
         }, $html) ?? $html;
     }
+    $html = upsellio_nav_social($html);
     // Hydrated bars are handled separately by the script above.
     return preg_replace_callback('~<a\s[^>]*>\s*(?:<svg\b[^>]*>(?:(?!</?a\b|</svg>).)*</svg>\s*)?Napisz\s*</a>~isu', static function ($match) {
         return preg_replace('~\bhref=(["\'])(?:https://upsellio\.pl)?/kontakt/?\1~i',
             'href="mailto:kontakt@upsellio.pl"', $match[0]);
     }, $html) ?? $html;
 }
+
+/** Resolve only known V3 portraits, retaining empty alt on purely decorative images. */
+function upsellio_nav_social(string $html): string
+{
+    $alts = [
+        "v31-3e36483774bba7d6.webp"=>"Szyk i Moda",
+        "v31-c09fa8e5c5a16fe1.webp"=>"WTapes",
+        "v31-69bd47baad7caf6b.webp"=>"Fabryka",
+        "v31-a9ca802d102e97c9.webp"=>"Stylowa Ania",
+    ];
+    $html = preg_replace_callback('~<img\b[^>]*\bv31-[a-f0-9]+\.webp[^>]*>~i',static function($m)use($alts){
+        foreach($alts as $file=>$brand){
+            if(strpos($m[0],$file)!==false)return preg_replace('~\salt=(?:""|\'\')~i',' alt="Zdjęcie profilowe '.$brand.'"',$m[0],1);
+        }
+        return $m[0];
+    },$html)??$html;
+    $end=stripos($html,"</head>");
+    if($end===false||!function_exists("get_theme_mod"))return $html;
+    $head=substr($html,0,$end);
+    $seen=[];
+    $head=preg_replace_callback('~<meta\b[^>]*\sproperty=["\']og:(title|description|type|url|image)["\'][^>]*>~i',static function($m)use(&$seen){
+        if($m[1]==="image"&&strpos($m[0],"/themes/upsellio/assets/images/upsellio-logo.png")!==false)return "";
+        if(isset($seen[$m[1]]))return "";
+        $seen[$m[1]]=true;
+        return $m[0];
+    },$head)??$head;
+    if(empty($seen["image"])){
+        $id=(int)get_theme_mod("custom_logo");
+        $logo=$id?wp_get_attachment_image_src($id,"full"):false;
+        $url=$logo&&is_file((string)get_attached_file($id))?$logo[0]:"https://upsellio.pl/wp-content/uploads/2026/11/fb-upsellio-google-meta-2026-12.png";
+        $head.='<meta property="og:image" content="'.esc_url($url).'"><meta property="og:image:alt" content="Upsellio">';
+    }
+    return $head.substr($html,$end);
+}
+
+/** One-time metadata migration, restricted to published navigation pages. */
+add_action("init",static function(){
+    if(!wp_doing_cron()||get_option("ups_nav_terms_20261219"))return;
+    $terms=[431=>"marketing B2B",551=>"Google Ads",550=>"Meta Ads",552=>"tworzenie stron internetowych",
+        1502=>"realizacje i case study",537=>"kontakt",302=>"blog",511=>"miasta",512=>"polityka prywatności"];
+    foreach($terms as $id=>$term){
+        if(get_post_type($id)!=="page"||get_post_status($id)!=="publish")continue;
+        if(trim((string)get_post_meta($id,"rank_math_focus_keyword",true))==="")update_post_meta($id,"rank_math_focus_keyword",$term);
+    }
+    add_option("ups_nav_terms_20261219",1,"",false);
+},90);
