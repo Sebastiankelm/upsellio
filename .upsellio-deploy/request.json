@@ -1,1 +1,12 @@
-{"schema":1,"action":"idle"}
+{
+  "schema": 1,
+  "request_id": "nav-mobile-20261219-b1776c83",
+  "commit": "b1776c830554e2616a22f4ab4b4e9c6fb06b97c7",
+  "files": [
+    {
+      "path": "inc/technical-seo.php",
+      "before": "eb9cdff541b029ee414dc81824d8e69c4690b98bab04ead258485f80ff24c7ae",
+      "after": "48f62a88bf403fd4b6082522124797cc6f6b165b85c21bfa5762f60ca542e4fd"
+    }
+  ]
+}
