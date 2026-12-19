@@ -149,3 +149,7 @@ check(upsellio_navigation_contact_layout($nav, "/") === $nav, "Idempotent contac
 
 $bar = '<html><head></head><body><a href="/kontakt/"><svg aria-hidden="true"><path></path></svg>Napisz</a></body></html>';
 check(strpos(upsellio_navigation_contact_layout($bar, "/realizacje/"), 'href="mailto:kontakt@upsellio.pl"') !== false, "Email before scripts with SVG");
+
+$fixture = '<html><head><script src="https://upsellio.pl/wp-content/plugins/upsellio-v3-production/assets/production.js?ver=0.4.26"></script></head><body>Pon.–pt. [godziny - uzupełnij]</body></html>';
+$out = upsellio_navigation_contact_layout($fixture, "/kontakt/");
+check(strpos($out,"8:00–16:00") !== false && strpos($out,'<script defer src=') !== false, "Contact hours and nonblocking script");

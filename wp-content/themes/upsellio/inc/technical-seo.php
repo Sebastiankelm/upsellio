@@ -1282,6 +1282,13 @@ function upsellio_navigation_contact_layout(string $html, string $path): string
         strpos($html, 'id="ups-nav-layout"') !== false) {
         return $html;
     }
+    $contact = rtrim($path, "/") === "/kontakt";
+    // Match the static snapshot and the embedded template. Runtime rebuilds are handled below.
+    if ($contact) {
+        $html = str_replace(["[godziny - uzupełnij]", "[godziny – uzupełnij]"], "8:00–16:00", $html);
+        $head = stripos($html, "</head>");
+        $body = strripos($html, "</body>");
+    }
     $style = <<<'UPS_NAV_CSS'
 <style id="ups-nav-layout">
 #formularz :is(input,textarea,select,button),.ups-web-extra input{scroll-margin-block:96px}
@@ -1328,12 +1335,14 @@ UPS_NAV_CSS;
   for(const a of document.querySelectorAll('.m-bar a')){
    if(a.textContent.trim()==='Napisz' && (a.href===mail || (a.pathname==='/kontakt/' && a.origin===location.origin))){
     if(a.href!==mail)a.href=mail;
-    a.dataset.ev='email_click';
+    if(a.dataset.ev!=='email_click')a.dataset.ev='email_click';
     a.removeAttribute('data-dc-tpl');
    }
   }
   const f=document.getElementById('formularz');
   if(!f)return;
+  const hours=f.closest('.hero')?.querySelector('span[data-dc-tpl="69"]');
+  if(hours&&hours.textContent.includes('uzupełnij'))hours.textContent=hours.textContent.replace(/\[godziny\s*[-–]\s*uzupełnij\]/,'8:00–16:00');
   const current=f.querySelector('#k-name')?'details':f.querySelector('input[type=checkbox]')?'schedule':f.querySelector('.vis3 button')?'service':'';
   if(!current||step===current)return;
   const changed=!!step;
@@ -1348,7 +1357,7 @@ UPS_NAV_CSS;
   const top=f.getBoundingClientRect().top;
   if(top<80||top>innerHeight/3)window.scrollBy({top:top-88,behavior:'instant'});
  }
- new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(sync)}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['href']});
+ new MutationObserver(records=>{if(!queued&&records.some(r=>r.type==='attributes'?r.target.closest('.m-bar'):r.target.nodeType===1&&(r.target.closest('#formularz,.m-bar')||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('#formularz,.m-bar')||n.querySelector('#formularz,.m-bar'))))) ){queued=true;requestAnimationFrame(sync)}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['href']});
  sync();
 })();
 </script>
@@ -1367,6 +1376,12 @@ UPS_NAV_JS;
         }
         $html = substr_replace($html, $hints, $opening[0][1] + strlen($opening[0][0]), 0);
     }
+    // The local contact script registers a DOMContentLoaded listener. Keep it
+    // ahead of that event and let the parser discover content in parallel.
+    $html = preg_replace_callback('~<script\b[^>]*\ssrc=["\']https://upsellio\.pl/wp-content/plugins/upsellio-v3-production/assets/production\.js(?:\?[^"\']*)?["\'][^>]*>~i',
+        static function ($m) {
+            return preg_match('~\b(?:async|defer)\b~i', $m[0]) ? $m[0] : substr_replace($m[0], " defer", 7, 0);
+        }, $html) ?? $html;
     // Hydrated bars are handled separately by the script above.
     return preg_replace_callback('~<a\s[^>]*>\s*(?:<svg\b[^>]*>(?:(?!</?a\b|</svg>).)*</svg>\s*)?Napisz\s*</a>~isu', static function ($match) {
         return preg_replace('~\bhref=(["\'])(?:https://upsellio\.pl)?/kontakt/?\1~i',
