@@ -83,3 +83,5 @@ if (isset($argv[1])) {
     expect(strpos($js,"Cookiebot?.consent?.statistics===true")!==false,"Consent gate");
     file_put_contents($argv[1],$js);
 }
+
+expect(ups_ad_phone('575 522 595')==='+48575522595' && ups_ad_phone('+447700900123')==='+447700900123' && ups_ad_phone('000')==='', 'Callback phone formats');
