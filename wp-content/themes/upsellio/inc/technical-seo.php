@@ -1326,8 +1326,8 @@ UPS_NAV_CSS;
  function sync(){
   queued=false;
   for(const a of document.querySelectorAll('.m-bar a')){
-   if(a.textContent.trim()==='Napisz' && a.pathname==='/kontakt/' && a.origin===location.origin){
-    a.href=mail;
+   if(a.textContent.trim()==='Napisz' && (a.href===mail || (a.pathname==='/kontakt/' && a.origin===location.origin))){
+    if(a.href!==mail)a.href=mail;
     a.dataset.ev='email_click';
     a.removeAttribute('data-dc-tpl');
    }
@@ -1348,15 +1348,27 @@ UPS_NAV_CSS;
   const top=f.getBoundingClientRect().top;
   if(top<80||top>innerHeight/3)window.scrollBy({top:top-88,behavior:'instant'});
  }
- new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(sync)}}).observe(document.body,{childList:true,subtree:true});
+ new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(sync)}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['href']});
  sync();
 })();
 </script>
 UPS_NAV_JS;
+    // Start the existing blocking resources earlier without moving the consent gate.
     $html = substr_replace($html, $script, $body, 0);
     $html = substr_replace($html, $style, $head, 0);
+    if (preg_match('~<head\b[^>]*>~i', $html, $opening, PREG_OFFSET_CAPTURE)) {
+        $hints = "";
+        foreach (['https://consent.cookiebot.com/uc.js', '/upsellio-v3-production/assets/production.js'] as $asset) {
+            if (preg_match('~<script\b[^>]*\ssrc=["\']([^"\']*' . preg_quote($asset, '~') . '(?:\?[^"\']*)?)["\'][^>]*>~i', $html, $tag) &&
+                !preg_match('~\b(?:crossorigin|data-cookieconsent|async|defer)\b~i', $tag[0]) &&
+                preg_match('~^https://(?:consent\.cookiebot\.com/uc\.js|upsellio\.pl/wp-content/plugins/upsellio-v3-production/assets/production\.js)(?:\?|$)~', $tag[1])) {
+                $hints .= '<link rel="preload" as="script" href="' . $tag[1] . '">';
+            }
+        }
+        $html = substr_replace($html, $hints, $opening[0][1] + strlen($opening[0][0]), 0);
+    }
     // Hydrated bars are handled separately by the script above.
-    return preg_replace_callback('~<a\s[^>]*>\s*Napisz\s*</a>~iu', static function ($match) {
+    return preg_replace_callback('~<a\s[^>]*>\s*(?:<svg\b[^>]*>(?:(?!</?a\b|</svg>).)*</svg>\s*)?Napisz\s*</a>~isu', static function ($match) {
         return preg_replace('~\bhref=(["\'])(?:https://upsellio\.pl)?/kontakt/?\1~i',
             'href="mailto:kontakt@upsellio.pl"', $match[0]);
     }, $html) ?? $html;
