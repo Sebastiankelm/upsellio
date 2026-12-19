@@ -71,3 +71,15 @@ expect(upsellio_web_enquiry_page_path("https://example.com/contact")==="","Exter
 try { upsellio_web_enquiry_admin_screen(); throw new RuntimeException("Unauthorized panel read"); } catch (TestResponse $r) { expect($r->code===403,"Wrong authorization outcome"); }
 if (isset($argv[1])) file_put_contents($argv[1],upsellio_web_microform_script());
 echo "Lead center: server validation, optional phone, private per-event attribution, deduplication and access contracts passed\n";
+
+expect(ups_ad_clean("google") === "google" && ups_ad_clean("firma@example.org")==="" && ups_ad_clean("500000000")==="", "Marketing label validation");
+expect(count(ups_ad_routes()) === 10 && !in_array("/crm-app/",ups_ad_routes(),true), "Public navigation only");
+try { ups_ad_panel(); throw new RuntimeException("Public advertising report"); } catch (TestResponse $r) { expect($r->code===403,"Dashboard requires admin"); }
+if (isset($argv[1])) {
+    function wp_create_nonce($v){return "local"; }
+    function is_user_logged_in(){return false;}
+    $_SERVER["REQUEST_URI"]="/kontakt/";
+    $js=upsellio_web_microform_script();
+    expect(strpos($js,"Cookiebot?.consent?.statistics===true")!==false,"Consent gate");
+    file_put_contents($argv[1],$js);
+}

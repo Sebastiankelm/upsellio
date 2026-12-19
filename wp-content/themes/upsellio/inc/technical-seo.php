@@ -1382,6 +1382,17 @@ UPS_NAV_JS;
         static function ($m) {
             return preg_match('~\b(?:async|defer)\b~i', $m[0]) ? $m[0] : substr_replace($m[0], " defer", 7, 0);
         }, $html) ?? $html;
+    // V3 reads its same-origin form configuration once at startup. Keep only the
+    // literal settings synchronous. No event, cookie or tracking code is exempted.
+    $html = preg_replace_callback('~<script>window\.upsV3Config=(\{[^<>]*\});</script>~', static function ($m) {
+        $cfg = json_decode($m[1], true);
+        if (!is_array($cfg) || ($cfg["ajax"] ?? "") !== "https://upsellio.pl/wp-admin/admin-ajax.php" ||
+            ($cfg["post"] ?? "") !== "https://upsellio.pl/wp-admin/admin-post.php" ||
+            array_diff(array_keys($cfg), ["ajax","post","contact","layout","test","tracking","page"])) {
+            return $m[0];
+        }
+        return '<script data-cookieconsent="ignore">window.upsV3Config=' . $m[1] . ';</script>';
+    }, $html) ?? $html;
     // Hydrated bars are handled separately by the script above.
     return preg_replace_callback('~<a\s[^>]*>\s*(?:<svg\b[^>]*>(?:(?!</?a\b|</svg>).)*</svg>\s*)?Napisz\s*</a>~isu', static function ($match) {
         return preg_replace('~\bhref=(["\'])(?:https://upsellio\.pl)?/kontakt/?\1~i',
