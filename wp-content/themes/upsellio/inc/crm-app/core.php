@@ -1133,8 +1133,7 @@ function upsellio_web_microform_handle(): void
     $raw_email = $field("email",254);
     $email = sanitize_email($raw_email);
     $raw_phone = $field("phone",40);
-    $phone = $raw_phone !== "" && function_exists("upsellio_crm_normalize_diagnosis_phone")
-        ? upsellio_crm_normalize_diagnosis_phone($raw_phone) : "";
+    $phone = $raw_phone !== "" ? ups_ad_phone($raw_phone) : "";
     if (!is_email($raw_email) || $email === "" || ($raw_phone !== "" && $phone === "") || $field("consent") !== "1" || $subject === "") {
         wp_send_json_error(["message"=>"Sprawdź adres e-mail, opcjonalny telefon i zgodę na kontakt."],400);
     }
@@ -1713,7 +1712,86 @@ add_filter("rest_prepare_page",static function($response,$post,$request){
     $lead=$p?(int)get_post_meta($p,"_ups_web_lead",true):0;
     $crm=$lead?(int)get_post_meta($lead,"_upsellio_synced_crm_lead_id",true):0;
     $data=$response->get_data();
-    $data["meta"]["ups_ad_health"]=["ready"=>$d["ready"],"totals"=>$d["all"],"groups"=>count($d["rows"]),"errors"=>$d["errors"],"linked"=>$d["linked"],"tests"=>$d["tests"],"probe"=>$p,"lead"=>$lead,"synced"=>$crm&&get_post_status($crm),"mail"=>$p?get_post_meta($p,"_ups_ad_mail",true):""];
+    $data["meta"]["ups_ad_health"]=["ready"=>$d["ready"],"totals"=>$d["all"],"groups"=>count($d["rows"]),"errors"=>$d["errors"],"linked"=>$d["linked"],"tests"=>$d["tests"],"probe"=>$p,"lead"=>$lead,"legacy_phone"=>function_exists("upsellio_crm_normalize_diagnosis_phone"),"endpoint_limit"=>function_exists("upsellio_crm_is_endpoint_rate_limited"),"synced"=>$crm&&get_post_status($crm),"mail"=>$p?get_post_meta($p,"_ups_ad_mail",true):""];
     $response->set_data($data);
     return $response;
 },20,3);
+
+/** Compatibility for installations where the original handler requires email even on phone-only forms. */
+function ups_ad_phone(string $rawPhone): string
+{
+    $digits = preg_replace("/\D+/", "", $rawPhone);
+    $phone = "";
+    if (strlen($rawPhone) <= 24 && preg_match("/^\+?[0-9 ()-]+$/D", $rawPhone)) {
+        if (substr($rawPhone, 0, 1) === "+") {
+            $phone = "+" . $digits;
+        } elseif (substr($digits, 0, 2) === "00") {
+            $phone = "+" . substr($digits, 2);
+        } elseif (strlen($digits) === 9) {
+            $phone = "+48" . $digits;
+        } elseif (strlen($digits) === 11 && substr($digits, 0, 2) === "48") {
+            $phone = "+" . $digits;
+        }
+    }
+    if (!preg_match("/^\+[1-9][0-9]{8,14}$/D", $phone)
+        || (substr($phone, 0, 3) === "+48" && !preg_match("/^\+48[1-9][0-9]{8}$/D", $phone))) {
+        return "";
+    }
+    return $phone;
+}
+
+function ups_ad_phone_limited(string $phone): bool
+{
+    $key = "ups_cb_rl_" . substr(hash_hmac("sha256", $phone, wp_salt("auth")), 0, 40);
+    $attempts = (int) get_transient($key);
+    if ($attempts >= 3) {
+        return true;
+    }
+    set_transient($key, $attempts + 1, HOUR_IN_SECONDS);
+    return false;
+}
+
+
+function ups_ad_phone_submit(){
+    if(($_SERVER["REQUEST_METHOD"]??"")!=="POST"||($_POST["lead_form_origin"]??"")!=="contact-page-form"||
+       ($_POST["lead_email"]??"")!==""||isset($_POST["lead_shop_url"]))return;
+    $read=static function($key){return is_string($_POST[$key]??null)?sanitize_text_field(wp_unslash($_POST[$key])):"";};
+    $redirect=static function($reason=""){
+        $params=$reason===""?["ups_lead_status"=>"success"]:["ups_lead_status"=>"error","ups_lead_reason"=>$reason];
+        wp_safe_redirect(add_query_arg($params,home_url("/kontakt/")),303);
+        exit;
+    };
+    if(!function_exists("upsellio_crm_is_endpoint_rate_limited")||!function_exists("upsellio_crm_is_rate_limited")||
+        !function_exists("upsellio_crm_create_lead")||!function_exists("upsellio_crm_send_emails"))return;
+    if(upsellio_crm_is_endpoint_rate_limited())$redirect("rate");
+    if(!wp_verify_nonce($read("upsellio_lead_form_nonce"),"upsellio_unified_lead_form"))$redirect("nonce");
+    if(($_POST["lead_website"]??"")!==""||($_POST["lead_company_url"]??"")!=="")$redirect("fields");
+    $name=$read("lead_name");$phone=ups_ad_phone($read("lead_phone"));
+    if($phone===""||$name===""||$read("lead_consent")!=="1")$redirect("fields");
+    if(upsellio_crm_is_rate_limited("")||ups_ad_phone_limited($phone))$redirect("rate");
+    $message=is_string($_POST["lead_message"]??null)?sanitize_textarea_field(wp_unslash($_POST["lead_message"])):"";
+    $company=$read("lead_company");
+    if($company!==""&&strpos($message,$company)===false)$message.="\nStrona / firma: ".$company;
+    $event=$read("lead_event_id");
+    $payload=["name"=>$name,"email"=>"","phone"=>$phone,"message"=>$message,"company"=>$company,
+        "service"=>$read("lead_service"),"form_origin"=>"contact-page-form","source"=>"contact-page-form",
+        "event_id"=>wp_is_uuid($event)?$event:wp_generate_uuid4(),
+        "landing_url"=>home_url(upsellio_web_enquiry_page_path($read("landing_url"))?:"/kontakt/"),
+        "referrer"=>esc_url_raw($read("referrer"),["http","https"]),
+        "consent_timestamp"=>current_time("mysql"),"consent_form"=>"contact-page-form",
+        "consent_ip"=>sanitize_text_field($_SERVER["REMOTE_ADDR"]??""),"consent_ua"=>sanitize_text_field($_SERVER["HTTP_USER_AGENT"]??""),
+        "consent_version"=>(string)get_option("ups_consent_policy_version","v1.0")];
+    foreach(["utm_source","utm_medium","utm_campaign","utm_content","utm_term"] as $k)$payload[$k]=$read($k);
+    $id=(int)upsellio_crm_create_lead($payload);
+    if($id<=0)$redirect("save");
+    if(!empty($GLOBALS["upsellio_web_enquiry_internal"])){
+        update_post_meta($id,"_upsellio_lead_internal_tester","1");
+        $crm=(int)get_post_meta($id,"_upsellio_synced_crm_lead_id",true);
+        if($crm)update_post_meta($crm,"_upsellio_lead_internal_tester","1");
+    }
+    upsellio_crm_send_emails($id,$name,"",$message);
+    if(!ups_ad_fixture()&&function_exists("upsellio_crm_schedule_followup"))upsellio_crm_schedule_followup($id);
+    $redirect();
+}
+add_action("admin_post_upsellio_submit_lead","ups_ad_phone_submit",5);
+add_action("admin_post_nopriv_upsellio_submit_lead","ups_ad_phone_submit",5);

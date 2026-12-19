@@ -83,3 +83,24 @@ if (isset($argv[1])) {
     expect(strpos($js,"Cookiebot?.consent?.statistics===true")!==false,"Consent gate");
     file_put_contents($argv[1],$js);
 }
+
+expect(ups_ad_phone('575 522 595')==='+48575522595' && ups_ad_phone('+447700900123')==='+447700900123' && ups_ad_phone('000')==='', 'Callback phone formats');
+
+function wp_salt($x){return "secret";}
+function get_transient($k){return false;}
+function set_transient(...$a){}
+define("HOUR_IN_SECONDS",3600);
+function add_query_arg($a,$url){return $a;}
+function wp_safe_redirect($to,$code){throw new RuntimeException($to["ups_lead_reason"]??"ok");}
+function wp_is_uuid($id){return false;}
+function upsellio_crm_send_emails(...$a){$GLOBALS["sent"]=$a;}
+function wp_generate_password(){return "sample";}
+$GLOBALS["upsellio_web_enquiry_internal"]=false;
+$_SERVER["REQUEST_METHOD"]="POST";
+$fixture=["lead_form_origin"=>"contact-page-form","lead_name"=>"Test","lead_phone"=>"+447700900123","lead_email"=>"","lead_consent"=>"1","upsellio_lead_form_nonce"=>"valid"];
+foreach([["lead_consent"=>"0"],["lead_phone"=>"0"],["upsellio_lead_form_nonce"=>"wrong"],["lead_website"=>"bot"],[]] as $v){
+ $_POST=array_merge($fixture,$v);$GLOBALS["sent"]=false;
+ try{ups_ad_phone_submit();throw new Exception("No redirect");}catch(RuntimeException $e){expect(($e->getMessage()==="ok")===empty($v),"Redirect check");}
+ expect((bool)$GLOBALS["sent"]===empty($v),"Notification validation");
+}
+echo "Phone-only contact contract passed";
