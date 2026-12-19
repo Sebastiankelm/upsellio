@@ -327,7 +327,7 @@ add_action("wp_head", static function () use ($post_id, $title, $lead_magnet_des
           <input type="hidden" name="landing_url" data-ups-context="landing" value="" />
           <input type="hidden" name="referrer" data-ups-context="referrer" value="" />
           <input type="hidden" name="lead_service" value="<?php echo esc_attr($title); ?>" />
-          <input type="text" name="lead_website" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;" />
+          <input type="text" name="lead_website" value="" aria-hidden="true" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;" />
           <?php wp_nonce_field("upsellio_unified_lead_form", "upsellio_lead_form_nonce"); ?>
           <div class="field">
             <label for="lms-name">Imię *</label>

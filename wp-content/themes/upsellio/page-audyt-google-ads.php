@@ -18,6 +18,7 @@ get_header();
   }
 
   .aga-page {
+    --text-soft: #585952;
     background: var(--bg, #fafaf6);
     color: var(--text, #0d0d0b);
     font-family: var(--font-body, "DM Sans"), system-ui, sans-serif;
@@ -384,7 +385,7 @@ get_header();
     margin-bottom: 16px;
     font-variant-numeric: tabular-nums;
   }
-  .aga-step h4 {
+  .aga-step h3 {
     font-family: var(--font-display);
     font-size: 16px; font-weight: 700;
     line-height: 1.3;
@@ -550,25 +551,25 @@ get_header();
   .aga-target-col.is-no {
     background: var(--bg-alt, #f2f2ec);
   }
-  .aga-target-col h4 {
+  .aga-target-col h3 {
     font-family: var(--font-display);
     font-size: 17px; font-weight: 700;
     margin: 0 0 16px;
     display: flex; align-items: center; gap: 8px;
   }
-  .aga-target-col h4::before {
+  .aga-target-col h3::before {
     width: 24px; height: 24px;
     border-radius: 50%;
     display: grid; place-items: center;
     font-size: 14px; font-weight: 800;
     flex-shrink: 0;
   }
-  .aga-target-col.is-yes h4::before {
+  .aga-target-col.is-yes h3::before {
     content: "✓";
     background: var(--success, #15803d);
     color: #fff;
   }
-  .aga-target-col.is-no h4::before {
+  .aga-target-col.is-no h3::before {
     content: "—";
     background: var(--text-soft);
     color: #fff;
@@ -970,28 +971,28 @@ get_header();
       <div class="aga-steps">
         <div class="aga-step">
           <div class="aga-step-num">01</div>
-          <h4>Wypełniasz formularz</h4>
+          <h3>Wypełniasz formularz</h3>
           <p>Imię, email, link do strony, miesięczny budżet. Bez zbędnych pytań o NIP, obroty czy historię firmy.</p>
           <span class="aga-step-time">~30 sekund</span>
         </div>
 
         <div class="aga-step">
           <div class="aga-step-num">02</div>
-          <h4>Dodajesz mnie do konta</h4>
+          <h3>Dodajesz mnie do konta</h3>
           <p>Wysyłam Ci ID klienta Google Ads. Dodajesz mnie z prawami „tylko do odczytu" — nic nie mogę zmienić ani usunąć.</p>
           <span class="aga-step-time">~2 minuty</span>
         </div>
 
         <div class="aga-step">
           <div class="aga-step-num">03</div>
-          <h4>Analizuję 24h przed rozmową</h4>
+          <h3>Analizuję 24h przed rozmową</h3>
           <p>Spędzam 60–90 minut z Twoim kontem przed naszą rozmową. Zapisuję wszystkie obserwacje. Wybieram 3 najważniejsze.</p>
           <span class="aga-step-time">60–90 min pracy</span>
         </div>
 
         <div class="aga-step">
           <div class="aga-step-num">04</div>
-          <h4>Rozmowa i konkretne kroki</h4>
+          <h3>Rozmowa i konkretne kroki</h3>
           <p>Pokazuję na żywo co znalazłem. Tłumaczę dlaczego to problem. Mówię co poprawić — sam albo ze mną.</p>
           <span class="aga-step-time">30 minut</span>
         </div>
@@ -1070,7 +1071,7 @@ get_header();
 
       <div class="aga-target">
         <div class="aga-target-col is-yes">
-          <h4>Audyt ma sens jeśli:</h4>
+          <h3>Audyt ma sens jeśli:</h3>
           <ul>
             <li>→ Wydajesz 1 000–20 000 zł/mies w Google Ads</li>
             <li>→ Masz konto starsze niż 2 miesiące (są dane do analizy)</li>
@@ -1081,7 +1082,7 @@ get_header();
         </div>
 
         <div class="aga-target-col is-no">
-          <h4>Audyt nie ma sensu jeśli:</h4>
+          <h3>Audyt nie ma sensu jeśli:</h3>
           <ul>
             <li>→ Nie masz jeszcze konta Google Ads (uruchomienie to inny temat)</li>
             <li>→ Konto działa krócej niż 30 dni (brak danych)</li>
