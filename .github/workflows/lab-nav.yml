@@ -1,0 +1,31 @@
+name: Navigation Lighthouse
+on:
+  push:
+    branches: ['verify/nav-layout-*']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        profile: [mobile, desktop]
+        part: [0,1,2]
+    steps:
+      - name: Fetch audit only, excluding legacy worktrees
+        run: |
+          git init -q
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --no-recurse-submodules --depth=1 origin "$GITHUB_SHA"
+          git checkout "$GITHUB_SHA" -- tools/public-seo
+      - run: npm install --prefix "$RUNNER_TEMP/lab" --ignore-scripts --no-audit --no-fund lighthouse@12.8.2
+      - run: python3 tools/public-seo/audit.py ${{ matrix.profile }} sample ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-seo-${{ matrix.profile }}-${{ matrix.part }}
+          path: reports/*.jsonl
+          retention-days: 7
