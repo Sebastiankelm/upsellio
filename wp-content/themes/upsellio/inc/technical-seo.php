@@ -1291,6 +1291,7 @@ function upsellio_navigation_contact_layout(string $html, string $path): string
     }
     $style = <<<'UPS_NAV_CSS'
 <style id="ups-nav-layout">
+.sc-host .hero :is(h1,p,#formularz,.card){animation:none!important;opacity:1!important}
 .sc-host .wtchip{background:#194183!important;color:#fff!important;opacity:1!important;transition:none!important}
 #formularz :is(input,textarea,select,button),.ups-web-extra input{scroll-margin-block:96px}
 #formularz :is(h2,h3)[tabindex="-1"]:focus{outline-offset:4px}
@@ -1398,6 +1399,19 @@ UPS_NAV_JS;
     $html = preg_replace_callback('~<link\\b[^>]*href=["\\x27]https://fonts\\.googleapis\\.com/css[^>]*>~i', static function ($m) {
         return str_replace("display=swap", "display=optional", $m[0]);
     }, $html) ?? $html;
+    // Inline only the small local layout styles. Preserve cascade position,
+    // fallback links and any future stylesheet that depends on relative assets.
+    if (defined("WP_PLUGIN_DIR")) {
+        $html = preg_replace_callback('~<link\b[^>]*\shref=["\']https://upsellio\.pl/wp-content/plugins/upsellio-v3-production/assets/(shared-chrome|v31-responsive|directory)\.css(?:\?[^"\']*)?["\'][^>]*>~i',static function ($m) {
+            if (!preg_match('~\srel=["\']stylesheet["\']~i',$m[0]) ||
+                preg_match('~\s(?:integrity|disabled|onload|nonce|media=["\'](?!all))~i',$m[0])) return $m[0];
+            $path=WP_PLUGIN_DIR."/upsellio-v3-production/assets/".$m[1].".css";
+            if (!is_readable($path)||!is_file($path)||filesize($path)>48000)return $m[0];
+            $css=file_get_contents($path);
+            if (!$css||preg_match('~</style|@import|url\s*\(~i',$css))return $m[0];
+            return '<style data-ups-critical="'.$m[1].'">'.$css.'</style>';
+        }, $html) ?? $html;
+    }
     // Hydrated bars are handled separately by the script above.
     return preg_replace_callback('~<a\s[^>]*>\s*(?:<svg\b[^>]*>(?:(?!</?a\b|</svg>).)*</svg>\s*)?Napisz\s*</a>~isu', static function ($match) {
         return preg_replace('~\bhref=(["\'])(?:https://upsellio\.pl)?/kontakt/?\1~i',
