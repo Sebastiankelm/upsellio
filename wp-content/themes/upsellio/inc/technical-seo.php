@@ -1291,6 +1291,7 @@ function upsellio_navigation_contact_layout(string $html, string $path): string
     }
     $style = <<<'UPS_NAV_CSS'
 <style id="ups-nav-layout">
+.sc-host .wtchip{background:#194183!important;color:#fff!important;opacity:1!important;transition:none!important}
 #formularz :is(input,textarea,select,button),.ups-web-extra input{scroll-margin-block:96px}
 #formularz :is(h2,h3)[tabindex="-1"]:focus{outline-offset:4px}
 @media(max-width:840px){
@@ -1392,6 +1393,10 @@ UPS_NAV_JS;
             return $m[0];
         }
         return '<script data-cookieconsent="ignore">window.upsV3Config=' . $m[1] . ';</script>';
+    }, $html) ?? $html;
+    // Avoid late typeface swaps on slow connections. Keep existing families and weights.
+    $html = preg_replace_callback('~<link\\b[^>]*href=["\\x27]https://fonts\\.googleapis\\.com/css[^>]*>~i', static function ($m) {
+        return str_replace("display=swap", "display=optional", $m[0]);
     }, $html) ?? $html;
     // Hydrated bars are handled separately by the script above.
     return preg_replace_callback('~<a\s[^>]*>\s*(?:<svg\b[^>]*>(?:(?!</?a\b|</svg>).)*</svg>\s*)?Napisz\s*</a>~isu', static function ($match) {
