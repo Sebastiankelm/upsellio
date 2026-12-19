@@ -1,5 +1,7 @@
 name: Navigation mobile geometry
 on:
+  push:
+    branches: ['verify/mobile-size-*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,5 +16,5 @@ jobs:
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git fetch --no-tags --no-recurse-submodules --depth=1 origin "$GITHUB_SHA"
           git checkout "$GITHUB_SHA" -- tools/nav-layout.cjs
-      - run: npm install --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+      - run: npm install --ignore-scripts --no-audit --no-fund playwright-core@1.55.0 terser@5.39.0
       - run: node tools/nav-layout.cjs
