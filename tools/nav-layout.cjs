@@ -33,7 +33,12 @@ async function geometry(p,w,step){
   try {
    await p.route('**/*',r=>['GET','HEAD'].includes(r.request().method())?r.continue():r.abort());
    await p.goto('https://upsellio.pl'+path,{waitUntil:'domcontentloaded',timeout:35000});
-   await p.locator('h1').first().waitFor();await p.evaluate(()=>document.fonts.ready);
+   await p.locator('h1').first().waitFor();
+   console.log("HEAD",path,JSON.stringify(await p.evaluate(()=>[document.title,document.querySelectorAll('title').length,document.querySelectorAll('h1').length,document.querySelectorAll('meta[name=description][content]:not([content=""])').length,document.querySelectorAll('link[rel=canonical]').length,document.querySelector('link[rel=canonical]')?.href===location.href,document.querySelector('meta[name=robots]')?.content])));
+   await p.evaluate(()=>document.fonts.ready);
+   await p.waitForLoadState("load",{timeout:15000}).catch(()=>{});
+   await p.waitForTimeout(1000);
+   console.log("BAR",path,await p.locator('.m-bar a').last().getAttribute('href',{timeout:200}).catch(()=>'-'),await p.locator('link[as=script]').count());
    for(const width of widths){await p.setViewportSize({width,height:800});await geometry(p,width,1)}
    await p.setViewportSize({width:360,height:800});
    await c.setOffline(true);
@@ -60,7 +65,7 @@ async function geometry(p,w,step){
     console.log('BACK',await p.locator('#k-name').inputValue()==='Test');
    }else if(await p.locator('input[type=url],input[id^=cap-]').count()){
     const x=p.locator('input[id^=cap-]').first();
-    if(await x.count()){await x.fill("example.pl");await x.evaluate(e=>e.parentElement.querySelector("button")?.click()); await p.waitForTimeout(350);
+    if(await x.count()){await x.fill(path.includes("meta-ads")?"@example":"example.pl");await x.locator("..").locator("button").first().click(); await p.waitForTimeout(750);
     console.log("EXTRA",path,await p.locator('.ups-web-extra').isVisible(),await p.locator('.ups-web-extra').evaluate(e=>[e.offsetWidth,e.offsetHeight,e.parentElement.offsetHeight,e.parentElement.style.cssText.slice(0,80)]));
     for(const width of widths.slice(0,4)){await p.setViewportSize({width,height:800});await geometry(p,width,4)}}
    }

@@ -146,3 +146,6 @@ check(strpos($nav, 'href="mailto:kontakt@upsellio.pl"') !== false, "Quick email"
 check(strpos($nav, 'href="/kontakt/">Kontakt') !== false, "Keep contact page links");
 check(upsellio_navigation_contact_layout($fixture, "/blog/artykul/") === $fixture, "Navigation routes only");
 check(upsellio_navigation_contact_layout($nav, "/") === $nav, "Idempotent contact layout");
+
+$bar = '<html><head></head><body><a href="/kontakt/"><svg aria-hidden="true"><path></path></svg>Napisz</a></body></html>';
+check(strpos(upsellio_navigation_contact_layout($bar, "/realizacje/"), 'href="mailto:kontakt@upsellio.pl"') !== false, "Email before scripts with SVG");
