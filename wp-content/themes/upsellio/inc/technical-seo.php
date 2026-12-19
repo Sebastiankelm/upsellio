@@ -82,6 +82,10 @@ function upsellio_sitemap_post_is_indexable($post, $permalink): bool
         $post->post_password !== "" || upsellio_is_internal_seo_page($post)) {
         return false;
     }
+    // This landing page is intentionally noindex in the rendered site.
+    if ($post->post_type === "page" && $post->post_name === "landing-marketing-b2b") {
+        return false;
+    }
     $robots = (array) get_post_meta($post->ID, "rank_math_robots", true);
     if (in_array("noindex", $robots, true) ||
         get_post_meta($post->ID, "jetpack_seo_noindex", true) ||
@@ -904,6 +908,8 @@ function upsellio_public_copy_output(string $html, int $phase): string
             return $html;
         }
     }
+    $path = (string) parse_url((string) ($_SERVER["REQUEST_URI"] ?? "/"), PHP_URL_PATH);
+    $html = upsellio_public_head_cleanup($html, $path);
     return upsellio_public_pricing_navigation_html(upsellio_public_copy_normalize_html($html));
 }
 
@@ -1103,3 +1109,139 @@ add_filter("rank_math/frontend/canonical", static function ($canonical) {
         && upsellio_is_homepage_request() && is_front_page()
         ? home_url("/") : $canonical;
 }, 99);
+
+/** Use existing public copy only where Rank Math has no description. */
+function upsellio_public_meta_excerpt($description)
+{
+    if (!empty($description) || is_admin() || is_search() || is_404() || is_paged() ||
+        !is_singular() || post_password_required()) {
+        return $description;
+    }
+    $by_path = [
+        "/" => "Prowadzę kampanie Google Ads i reklamy na Facebooku i Instagramie oraz robię strony i sklepy dla małych firm.",
+        "/marketing-google-ads/" => "Kampanie Google Ads i reklamy produktowe dla sklepów i lokalnych firm. Budżet idzie na frazy, po których ludzie kupują - 1 500 zł miesięcznie, 0% prowizji.",
+        "/marketing-meta-ads/" => "Reklamy na Facebooku i Instagramie dla marek z produktem, który trzeba zobaczyć, żeby go chcieć. Kreacje, odbiorcy i remarketing - 1 500 zł miesięcznie, 0% prowizji.",
+        "/tworzenie-stron-internetowych/" => "Projektuję strony i sklepy na WordPressie pod jeden cel: telefon, zapytanie albo zamówienie. Teksty, wersja na telefon i pomiar w cenie.",
+        "/audyt-google-ads/" => "30 minut. Patrzymy razem na Twoje konto, wskazuję 3 najważniejsze błędy i mówię wprost - które naprawisz sam, a które warto oddać.",
+        "/polityka-prywatnosci/" => "W sprawach związanych z ochroną danych osobowych może Pani/Pan kontaktować się bezpośrednio z Administratorem pod wskazanym adresem e-mail.",
+    ];
+    $path = parse_url((string) get_permalink(get_queried_object_id()), PHP_URL_PATH);
+    return $by_path[$path] ?? $description;
+}
+add_filter("rank_math/frontend/description", "upsellio_public_meta_excerpt", 99);
+add_filter("rank_math/opengraph/facebook/og_description", "upsellio_public_meta_excerpt", 99);
+add_filter("rank_math/opengraph/twitter/twitter_description", "upsellio_public_meta_excerpt", 99);
+
+function upsellio_public_social_title($title)
+{
+    if (is_front_page() && !is_paged() && preg_match('/^Strona g[lł][oó]wna\s*[-–|]/iu', (string) $title)) {
+        return "Marketing B2B, Google Ads i Meta Ads | Upsellio";
+    }
+    return $title;
+}
+add_filter("rank_math/opengraph/facebook/og_title", "upsellio_public_social_title", 99);
+add_filter("rank_math/opengraph/twitter/twitter_title", "upsellio_public_social_title", 99);
+
+/** Deterministic handling of legacy archive tags. Never rewrite scripts or body copy. */
+function upsellio_public_head_cleanup(string $html, string $path): string
+{
+    if (!preg_match('~<head\b[^>]*>~i', $html, $opening, PREG_OFFSET_CAPTURE)) {
+        return $html;
+    }
+    $start = $opening[0][1];
+    $end = stripos($html, "</head>");
+    if ($start === false || $end === false || $end <= $start) {
+        return $html;
+    }
+    $head = substr($html, $start, $end - $start);
+    $v3 = strpos($head, "/upsellio-v3-production/") !== false;
+    $canonical = [];
+    $described = false;
+    $archives = ["/miasta/", "/portfolio/", "/portfolio-marketingowe/", "/lead-magnety/"];
+    $clean = preg_replace_callback(
+        '~<!--.*?-->|<(script|style|noscript)\b[^>]*>.*?</\1\s*>|<(?:meta|link)\b[^>]*>~is',
+        static function ($match) use (&$canonical, &$described, $path, $v3, $archives) {
+            $tag = $match[0];
+            if (stripos($tag, "<link") === 0) {
+                if (preg_match('~\srel=["\']canonical["\']~i', $tag) &&
+                    preg_match('~\shref=["\']([^"\']+)["\']~i', $tag, $href)) {
+                    if (isset($canonical[$href[1]])) {
+                        return "";
+                    }
+                    $canonical[$href[1]] = true;
+                }
+                if ($v3 && strpos($tag, "fonts.googleapis.com/css") !== false &&
+                    preg_match('~\srel=["\']stylesheet["\']~i', $tag) && stripos($tag, "onload=") === false &&
+                    !preg_match('~\smedia=["\'](?!all["\'])~i', $tag)) {
+                    $link = preg_replace('~\smedia=["\']all["\']~i', '', $tag);
+                    return preg_replace('~\s*/?>$~', ' media="print" onload="this.media=\'all\';this.onload=null">', $link)
+                        . "<noscript>" . $tag . "</noscript>";
+                }
+            }
+            if (stripos($tag, "<meta") === 0 && in_array($path, $archives, true) &&
+                preg_match('~\sname=["\']description["\']~i', $tag)) {
+                if ($described) {
+                    return "";
+                }
+                $described = true;
+                if ($path === "/miasta/" && strpos($tag, "Miasta Archive") !== false) {
+                    $page = get_page_by_path("miasta");
+                    $saved = $page ? trim((string) get_post_meta($page->ID, "rank_math_description", true)) : "";
+                    if ($saved !== "") {
+                        return '<meta name="description" content="' . esc_attr($saved) . '">';
+                    }
+                }
+            }
+            return $tag;
+        }, $head
+    );
+    if (!is_string($clean)) {
+        return $html;
+    }
+    if ($v3 && strpos($clean, "fonts.googleapis.com/css") !== false && strpos($clean, "ups-font-connect") === false) {
+        $clean = substr_replace($clean, '<link id="ups-font-connect" rel="preconnect" href="https://consent.cookiebot.com"><link rel="preconnect" href="https://fonts.googleapis.com">'
+            . '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>', strlen($opening[0][0]), 0);
+    }
+    return substr($html, 0, $start) . $clean . substr($html, $end);
+}
+
+/** The original and all sizes of attachment 563 are missing. Preserve its alt and dimensions. */
+add_filter("wp_get_attachment_image_attributes", static function ($attrs, $attachment) {
+    if ((int) $attachment->ID !== 563 || is_admin() ||
+        strpos((string) ($attrs["src"] ?? ""), "ChatGPT-Image-27-kwi-2026-12_30_02") === false ||
+        is_file((string) get_attached_file(563))) {
+        return $attrs;
+    }
+    $chart = '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="683" viewBox="0 0 1024 683">'
+        . '<rect width="1024" height="683" fill="#d4f4e9"/><rect x="95" y="74" width="834" height="535" rx="26" fill="#fff"/>'
+        . '<path d="M140 140h170m-170 42h85" stroke="#173f39" stroke-width="16" stroke-linecap="round"/>'
+        . '<path d="M140 535H885M140 415H885M140 295H885" stroke="#e1e9e6" stroke-width="4"/>'
+        . '<path d="M157 537V460h68v77m46 0V380h68v157m46 0V420h68v117m46 0V338h68v199m46 0V293h68v244m46 0V323h68v214" fill="#8adeca"/>'
+        . '<path d="M152 402l133-106 111 33 154-123 112 39 164-102" fill="none" stroke="#006858" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    $attrs["src"] = "data:image/svg+xml;base64," . base64_encode($chart);
+    unset($attrs["srcset"], $attrs["sizes"]);
+    return $attrs;
+}, 99, 2);
+
+function upsellio_public_accessibility_styles()
+{
+    if (is_admin() || is_feed() || is_page("crm-app")) {
+        return;
+    }
+    echo <<<'UPS_PUBLIC_A11Y'
+<style id="ups-public-contrast">
+.sc-host #formularz > div > div > span,
+.sc-host .gc-pane [style*="color: rgb(127, 134, 129)"],
+.sc-host .gc-pane [style*="color:#7f8681" i],
+.sc-host .gc-pane [style*="color: #7f8681" i]{color:#535e58!important}
+.sc-host .ups-real-caption > span{color:#004d40!important;opacity:1!important}
+.sc-host li:is(.wr0,.wr1,.wr2,.wr3,.wr4,.wr5){opacity:1!important}
+.sc-host li[class^="wr"] span:is(.wb0,.wb1,.wb2,.wb3,.wb4,.wb5){color:#004c3e!important}
+.sc-host .rc,.sc-host li[class^="wr"] span:is([class^="wp"],[class^="wb"]){animation-timing-function:steps(1,end)!important}
+@media(prefers-reduced-motion:reduce){
+.sc-host .ping,.sc-host .float,.sc-host .float2{animation:none!important}
+}
+</style>
+UPS_PUBLIC_A11Y;
+}
+add_action("wp_head", "upsellio_public_accessibility_styles", 105);

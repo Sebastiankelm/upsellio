@@ -118,3 +118,10 @@ check($points["czestochowa-polnoc"][0] > $points["czestochowa"][0], "Northern di
 check(strpos($cityTemplate, '$voivodeshipSpreadPct') === false, "No pseudo-random pins");
 check(strpos($cityTemplate, '<?php if ($hasMapPin) : ?>') !== false, "Missing city has no fabricated pin");
 echo "City map geographic coverage and geometry tests passed\n";
+
+$fixture = '<html><head><title>Example</title><link rel="canonical" href="https://upsellio.pl/portfolio/"><link rel="canonical" href="https://upsellio.pl/portfolio/"><meta name="description" content="First"><meta name="description" content="Second"><script>const text = "<meta name=\"description\">";</script></head><body>Treść strony</body></html>';
+$result = upsellio_public_head_cleanup($fixture, "/portfolio/");
+check(substr_count($result, 'rel="canonical"') === 1 && strpos($result,'Second') === false && strpos($result,'First') !== false, "One archive description and canonical");
+check(substr($fixture, strpos($fixture,'<body>')) === substr($result, strpos($result,'<body>')), "Text unchanged");
+check(upsellio_public_head_cleanup($result, "/portfolio/") === $result, "Idempotent head cleanup");
+check(!upsellio_sitemap_post_is_indexable(new WP_Post(89,"page","landing-marketing-b2b"),"https://upsellio.pl/landing-marketing-b2b/"), "Existing noindex landing excluded");
