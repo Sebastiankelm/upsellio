@@ -1,5 +1,7 @@
 name: Navigation mobile geometry
 on:
+  push:
+    branches: ['verify/nav-layout-*']
   workflow_dispatch:
 permissions:
   contents: read
