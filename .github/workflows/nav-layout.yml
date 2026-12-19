@@ -1,5 +1,7 @@
 name: Navigation mobile geometry
 on:
+  push:
+    branches: ['verify/nav-layout-*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +15,8 @@ jobs:
           git init -q
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git fetch --no-tags --no-recurse-submodules --depth=1 origin "$GITHUB_SHA"
-          git checkout "$GITHUB_SHA" -- tools/nav-layout.cjs
+          git checkout "$GITHUB_SHA" -- tests-ad.php tools/nav-layout.cjs tests wp-content/themes/upsellio/inc/crm-app/core.php wp-content/themes/upsellio/inc/technical-seo.php
+      - run: php -n tests/web-lead-center-contract.php /tmp/track.js && node --check /tmp/track.js && php -n -l wp-content/themes/upsellio/inc/technical-seo.php
+      - run: php -n tests-ad.php
       - run: npm install --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
       - run: node tools/nav-layout.cjs
