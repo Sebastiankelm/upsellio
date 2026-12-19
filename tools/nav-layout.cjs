@@ -1,5 +1,5 @@
 const {chromium}=require('playwright-core');
-const pages=["/kontakt/","/","/marketing-google-ads/","/marketing-meta-ads/","/tworzenie-stron-internetowych/","/realizacje/","/blog/","/miasta/","/definicje/","/polityka-prywatnosci/"];
+const pages=["/kontakt/","/"];
 const widths=[320,360,390,430,768,1366];
 async function geometry(p,w,step){
  const result=await p.evaluate(()=>{
@@ -32,21 +32,27 @@ async function geometry(p,w,step){
   p.on('dialog',async d=>{console.log('DIALOG',d.message().slice(0,80));await d.dismiss()});
   try {
    await p.route('**/*',r=>['GET','HEAD'].includes(r.request().method())?r.continue():r.abort());
-   await p.goto('https://upsellio.pl'+path,{waitUntil:'domcontentloaded',timeout:35000});
+   const navigation=await p.goto('https://upsellio.pl'+path,{waitUntil:'domcontentloaded',timeout:35000});
+   const source=await navigation.text();
+   console.log('SOURCE',path,await p.evaluate(html=>{const doc=new DOMParser().parseFromString(html,'text/html');return [...doc.querySelectorAll('.m-bar a')].filter(e=>e.textContent.trim()==='Napisz').map(e=>e.getAttribute('href'))},source));
    await p.locator('h1').first().waitFor();
    console.log("HEAD",path,JSON.stringify(await p.evaluate(()=>[document.title,document.querySelectorAll('title').length,document.querySelectorAll('h1').length,document.querySelectorAll('meta[name=description][content]:not([content=""])').length,document.querySelectorAll('link[rel=canonical]').length,document.querySelector('link[rel=canonical]')?.href===location.href,document.querySelector('meta[name=robots]')?.content])));
    await p.evaluate(()=>document.fonts.ready);
    await p.waitForLoadState("load",{timeout:15000}).catch(()=>{});
    await p.waitForTimeout(1000);
    console.log("BAR",path,await p.locator('.m-bar a').last().getAttribute('href',{timeout:200}).catch(()=>'-'),await p.locator('link[as=script]').count());
-   for(const width of widths){await p.setViewportSize({width,height:800});await geometry(p,width,1)}
+   for(const width of widths){await p.setViewportSize({width,height:800});await p.waitForTimeout(170);await geometry(p,width,1)}
    await p.setViewportSize({width:360,height:800});
+   console.log('TIMING',path,JSON.stringify(await p.evaluate(()=>[performance.getEntriesByType("navigation")[0].responseStart,[...document.scripts].filter(e=>e.src).map(e=>[e.src.split("?")[0],e.defer,e.async,e.type]).slice(-18),document.body.innerText.match(/.{0,15}uzupełnij.*/),[...document.querySelectorAll('body *')].filter(e=>e.childNodes.length==1&&e.textContent.includes('uzupełnij')&&e.tagName!='SCRIPT').map(e=>e.outerHTML.slice(0,200))])).then(x=>[x[0],x[1],x[3]])));
    await c.setOffline(true);
    await p.setViewportSize({width:320,height:800});
    console.log('DEPLOYED',path,await p.evaluate(()=>!!document.querySelector('#ups-nav-layout')&&!!document.querySelector('#ups-nav-contact')));
    if(path==='/'){await p.setViewportSize({width:1366,height:800});await p.waitForTimeout(650);
    console.log('DESKTOP',JSON.stringify(await p.evaluate(()=>Array.from(document.querySelectorAll('a.b3')).filter(a=>a.innerText.includes('Google Ads')).map(e=>{let a=[];for(let i=0;i<5&&e;i++,e=e.parentElement)a.push([e.className,e.offsetWidth,e.getBoundingClientRect().left,e.style.cssText.slice(0,200)]);return a}))));await geometry(p,1366,5)}
    await p.setViewportSize({width:360,height:800});
+   if(await p.locator('.m-bar a').count()){
+    console.log("TAP",path,await p.evaluate(()=>{const a=document.querySelector('.m-bar a:last-child');const r=a.getBoundingClientRect();return [a.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),a.href]}));
+   }
    if(path==='/kontakt/'){
     await c.setOffline(true);
     const form=p.locator('#formularz');
@@ -61,11 +67,12 @@ async function geometry(p,w,step){
     await p.waitForTimeout(550);
     console.log('STEP3',JSON.stringify(await form.evaluate(f=>[f.innerText.slice(0,750),[...f.querySelectorAll('button,input,textarea,select')].slice(-12).map(e=>[e.id,e.type,e.innerText.slice(0,40)]),[...f.querySelectorAll('div')].filter(e=>e.style.display==='grid').map(e=>[e.style.gridTemplateColumns,e.innerText.slice(0,27)])])));
     for(const width of widths.slice(0,4)){await p.setViewportSize({width,height:800});await geometry(p,width,3)}
-    await form.getByRole('button',{name:/Wstecz/}).click();
-    console.log('BACK',await p.locator('#k-name').inputValue()==='Test');
+    await form.locator('input[type=checkbox]').first().check({force:true});
+    p.on('request',req=>{if(req.method()==='POST')console.log('SUBMIT',req.url().split('?')[0],req.postData()?.replace(/nonce[^&]*/gi,'').slice(0,500))});
+    await form.getByRole('button',{name:/Wyślij/}).click();await p.waitForTimeout(1100);console.log("AFTER",await form.innerText().then(x=>x.slice(-220)));
    }else if(await p.locator('input[type=url],input[id^=cap-]').count()){
     const x=p.locator('input[id^=cap-]').first();
-    if(await x.count()){await x.fill(path.includes("meta-ads")?"@example":"example.pl");await x.locator("..").locator("button").first().click(); await p.waitForTimeout(750);
+    if(await x.count()){await x.fill(path.includes("meta-ads")?"@example":"example.pl");await x.locator("..").locator("button").first().click({timeout:8000}); await p.waitForTimeout(750);
     console.log("EXTRA",path,await p.locator('.ups-web-extra').isVisible(),await p.locator('.ups-web-extra').evaluate(e=>[e.offsetWidth,e.offsetHeight,e.parentElement.offsetHeight,e.parentElement.style.cssText.slice(0,80)]));
     for(const width of widths.slice(0,4)){await p.setViewportSize({width,height:800});await geometry(p,width,4)}}
    }
