@@ -1,12 +1,1 @@
-{
-  "schema": 1,
-  "request_id": "seo-public-20261219-a47020a9",
-  "commit": "a47020a943d1c2251c0adee620daf71d3f7f7ec0",
-  "files": [
-    {
-      "path": "inc/technical-seo.php",
-      "before": "856fc5fdc9a72ae15f6993ce952bacef5ae144ca7ac5770a3a90f37031c8efb0",
-      "after": "0080bcb370d1d096e3494389f1867ead6307aa736eb079b432c5aa4d918ab617"
-    }
-  ]
-}
+{"schema":1,"action":"idle"}
