@@ -139,3 +139,10 @@ foreach (["page-portfolio.php","page-portfolio-marketingowe.php","single-portfol
     passthru(escapeshellarg(PHP_BINARY) . ' -n -l ' . escapeshellarg(__DIR__ . "/../wp-content/themes/upsellio/" . $file), $exit);
     check($exit === 0, "Template syntax");
 }
+
+$fixture = '<html><head></head><body><a href="/kontakt/">Napisz</a><a href="/kontakt/">Kontakt</a></body></html>';
+$nav = upsellio_navigation_contact_layout($fixture, "/");
+check(strpos($nav, 'href="mailto:kontakt@upsellio.pl"') !== false, "Quick email");
+check(strpos($nav, 'href="/kontakt/">Kontakt') !== false, "Keep contact page links");
+check(upsellio_navigation_contact_layout($fixture, "/blog/artykul/") === $fixture, "Navigation routes only");
+check(upsellio_navigation_contact_layout($nav, "/") === $nav, "Idempotent contact layout");
