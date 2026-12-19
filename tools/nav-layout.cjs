@@ -1,3 +1,7 @@
+async function size(p,width){
+if(![360,1366].includes(width))return;
+await p.waitForTimeout(300);
+console.log("SIZE",new URL(p.url()).pathname,width,JSON.stringify(await p.evaluate(()=>{let h=document.querySelector('h1'),a=document.querySelector('#ups-v3-directory-promo'),s=document.querySelector('section'),n=document.querySelector('header');return [a?.offsetHeight,n?.getBoundingClientRect().top,getComputedStyle(h).fontSize,getComputedStyle(document.querySelector('h2')||h).fontSize,s.offsetHeight,document.body.scrollHeight,[...document.querySelectorAll('meta[property="og:image"]')].map(e=>e.content),Array.from(document.images).filter(e=>!e.alt&&e.src.includes("v31-")).length]})))}
 const {chromium}=require('playwright-core');
 const pages=["/kontakt/","/","/marketing-google-ads/","/marketing-meta-ads/","/tworzenie-stron-internetowych/","/realizacje/","/blog/","/miasta/","/definicje/","/polityka-prywatnosci/"];
 const widths=[320,360,390,430,768,1366];
@@ -32,14 +36,14 @@ async function geometry(p,w,step){
   p.on('dialog',async d=>{console.log('DIALOG',d.message().slice(0,80));await d.dismiss()});
   try {
    await p.route('**/*',r=>['GET','HEAD'].includes(r.request().method())?r.continue():r.abort());
-   await p.goto('https://upsellio.pl'+path,{waitUntil:'domcontentloaded',timeout:35000});
+   const response=await p.goto('https://upsellio.pl'+path,{waitUntil:'domcontentloaded',timeout:35000});
    await p.locator('h1').first().waitFor();
    console.log("HEAD",path,JSON.stringify(await p.evaluate(()=>[document.title,document.querySelectorAll('title').length,document.querySelectorAll('h1').length,document.querySelectorAll('meta[name=description][content]:not([content=""])').length,document.querySelectorAll('link[rel=canonical]').length,document.querySelector('link[rel=canonical]')?.href===location.href,document.querySelector('meta[name=robots]')?.content])));
    await p.evaluate(()=>document.fonts.ready);
    await p.waitForLoadState("load",{timeout:15000}).catch(()=>{});
    await p.waitForTimeout(1000);
    console.log("BAR",path,await p.locator('.m-bar a').last().getAttribute('href',{timeout:200}).catch(()=>'-'),await p.locator('link[as=script]').count());
-   for(const width of widths){await p.setViewportSize({width,height:800});await geometry(p,width,1)}
+   console.log('SSR',path,await p.evaluate(html=>{let d=new DOMParser().parseFromString(html,'text/html');return [...d.images].filter(e=>!e.alt&&e.src.includes("v31-")).length},await response.text()));await p.addStyleTag({content:"@media(max-width:767px){\nhtml body #ups-v3-directory-promo,html body #dc-root #ups-v3-directory-promo{display:none!important}\nhtml body :is(#dc-root .sc-host,.ups-v3-directory) h1{font-size:clamp(1.75rem,8vw,2.25rem)!important;line-height:1.09!important;letter-spacing:-.03em!important;overflow-wrap:anywhere}\nhtml body :is(#dc-root .sc-host,.ups-v3-directory) h2{font-size:clamp(1.45rem,6.6vw,1.875rem)!important;line-height:1.16!important;overflow-wrap:anywhere}\nhtml body #dc-root .sc-host section[style]{padding-block:36px!important}\nhtml body #dc-root .sc-host section:has(>.hero){padding-block:30px 38px!important}\nhtml body .sc-host section:not(:has(>.hero)):is([style*=\"padding: 120px\"],[style*=\"padding:120px\"],[style*=\"padding: 96px\"],[style*=\"padding:96px\"],[style*=\"padding: 88px\"],[style*=\"padding:88px\"]){padding-block:36px!important}\nhtml body .sc-host .hero{gap:22px!important}\nhtml body :is(.miasta-hero,.defs-hero){padding-block:26px!important}\nhtml body :is(#dc-root .sc-host,.ups-v3-directory) :is(.miasta-lead,.defs-lead,section p:is([style*=\"font-size: 17px\"],[style*=\"font-size: 18px\"],[style*=\"font-size: 19px\"],[style*=\"font-size: 20px\"],[style*=\"font-size: clamp(17\"],[style*=\"font-size: clamp(18\"])){font-size:1rem!important;line-height:1.5!important}\nhtml body #formularz{gap:18px!important}\nhtml body #formularz .vis3{gap:16px!important}\n}"});for(const width of widths){await p.setViewportSize({width,height:800});await size(p,width);await geometry(p,width,1)}
    await p.setViewportSize({width:360,height:800});
    await c.setOffline(true);
    await p.setViewportSize({width:320,height:800});
