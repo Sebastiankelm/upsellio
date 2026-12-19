@@ -111,7 +111,7 @@ foreach ($case_faq as $faq_item) {
   .mc-art{font-family:"DM Sans",system-ui,sans-serif;color:#0a1410;background:#fafaf7;line-height:1.7}
   .mc-art *,.mc-art *::before,.mc-art *::after{box-sizing:border-box}
   .mc-wrap{width:min(1180px,100% - 64px);margin-inline:auto}
-  .mc-eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#0d9488;margin-bottom:14px}
+  .mc-eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#08665d;margin-bottom:14px}
   .mc-eyebrow::before{content:"";width:26px;height:2px;background:#0d9488;border-radius:99px}
   .mc-eyebrow-light{color:#5eead4}
   .mc-eyebrow-light::before{background:#5eead4}
@@ -119,14 +119,14 @@ foreach ($case_faq as $faq_item) {
   .mc-h2{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:clamp(24px,2.8vw,34px);line-height:1.1;letter-spacing:-1.2px;margin:0 0 16px;max-width:22ch}
   .mc-h2-light{color:#fff}
   .mc-lead{font-size:18px;line-height:1.6;color:#3d3d38;max-width:60ch;margin:0 0 28px}
-  .mc-crumbs{padding:32px 0 0;font-size:13px;color:#7c7c74}
-  .mc-crumbs a{color:#7c7c74;text-decoration:none;margin-right:8px}
+  .mc-crumbs{padding:32px 0 0;font-size:13px;color:#585952}
+  .mc-crumbs a{color:#585952;text-decoration:none;margin-right:8px}
   .mc-crumbs span{margin-right:8px;color:#c4c4bd}
   .mc-head{padding:48px 0 64px}
   .mc-head-grid{display:grid;grid-template-columns:1fr;gap:32px;align-items:start}
   .mc-meta-row{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:32px;padding-top:24px;border-top:1px solid #e7e7e1}
   .mc-meta-row > div{display:flex;flex-direction:column;gap:2px}
-  .mc-meta-row span{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#7c7c74;font-weight:700}
+  .mc-meta-row span{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#585952;font-weight:700}
   .mc-meta-row strong{font-size:14.5px;font-weight:600;color:#0a1410}
   .mc-thumb-stripes{position:absolute;inset:0;background-image:repeating-linear-gradient(135deg,rgba(13,148,136,.12) 0 14px,transparent 14px 28px)}
   .mc-thumb-label{position:absolute;inset:0;display:grid;place-items:center;font-family:ui-monospace,monospace;color:#0f766e;font-size:13px;letter-spacing:1px;text-align:center;padding:0 24px}
@@ -151,17 +151,17 @@ foreach ($case_faq as $faq_item) {
   .mc-bullets li::before{content:"";position:absolute;left:2px;top:11px;width:8px;height:8px;background:#0d9488;border-radius:50%}
   .mc-phases{display:grid;gap:14px;margin-top:18px}
   .mc-phase{background:#fff;border:1px solid #e7e7e1;border-left:3px solid #0d9488;border-radius:0 14px 14px 0;padding:22px 26px}
-  .mc-phase strong{display:block;font-family:"Bricolage Grotesque",sans-serif;font-size:15px;font-weight:700;margin-bottom:8px;color:#0d9488;letter-spacing:-0.2px}
+  .mc-phase strong{display:block;font-family:"Bricolage Grotesque",sans-serif;font-size:15px;font-weight:700;margin-bottom:8px;color:#08665d;letter-spacing:-0.2px}
   .mc-phase p{margin:0 !important;font-size:14.5px;color:#3d3d38;line-height:1.65}
   .mc-chart{background:#fff;border:1px solid #e7e7e1;border-radius:18px;padding:24px;display:grid;grid-template-columns:60px 1fr;column-gap:14px;row-gap:8px;align-items:end}
-  .mc-chart-y{display:grid;grid-template-rows:repeat(5,1fr);font-size:10.5px;color:#7c7c74;letter-spacing:.4px;height:200px}
+  .mc-chart-y{display:grid;grid-template-rows:repeat(5,1fr);font-size:10.5px;color:#585952;letter-spacing:.4px;height:200px}
   .mc-chart-y span:first-child{font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#0a1410}
   .mc-chart svg{height:200px;width:100%;display:block}
-  .mc-chart-x{grid-column:2;display:flex;justify-content:space-between;font-size:11px;color:#7c7c74;padding:0 4px}
+  .mc-chart-x{grid-column:2;display:flex;justify-content:space-between;font-size:11px;color:#585952;padding:0 4px}
   .mc-results-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
   .mc-r-card{background:#fff;border:1px solid #e7e7e1;border-radius:14px;padding:22px}
-  .mc-r-card strong{display:block;font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:36px;color:#0d9488;letter-spacing:-1.4px;line-height:1}
-  .mc-r-card span{display:block;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#7c7c74;font-weight:700;margin:8px 0 4px}
+  .mc-r-card strong{display:block;font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:36px;color:#08665d;letter-spacing:-1.4px;line-height:1}
+  .mc-r-card span{display:block;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#585952;font-weight:700;margin:8px 0 4px}
   .mc-r-card p{margin:0 !important;font-size:13px;color:#3d3d38}
   .mc-quote{background:#0a1410;color:#fff;border-radius:24px;padding:40px;margin-top:32px;position:relative;overflow:hidden}
   .mc-quote::before{content:"\201C";position:absolute;font-family:"Bricolage Grotesque",sans-serif;font-size:240px;line-height:1;color:rgba(94,234,212,.12);top:0;left:24px;pointer-events:none}
@@ -170,7 +170,7 @@ foreach ($case_faq as $faq_item) {
   .mc-avatar{width:42px;height:42px;border-radius:50%;background:#0f766e;display:grid;place-items:center;font-family:"Bricolage Grotesque",sans-serif;color:#fff;font-weight:800;font-size:14px}
   .mc-quote-author strong{display:block;font-family:"Bricolage Grotesque",sans-serif;font-size:15px;font-weight:700}
   .mc-quote-author span{display:block;font-size:12.5px;color:rgba(255,255,255,.7)}
-  .mc-cta{background:#0d9488;color:#fff;padding:80px 0;position:relative;overflow:hidden}
+  .mc-cta{background:#08665d;color:#fff;padding:80px 0;position:relative;overflow:hidden}
   .mc-cta::before{content:"";position:absolute;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18),transparent 65%);right:-200px;top:-300px;pointer-events:none}
   .mc-cta-inner{position:relative;display:flex;justify-content:space-between;align-items:center;gap:32px;flex-wrap:wrap}
   .mc-btn-primary{display:inline-flex;align-items:center;gap:8px;background:#0a1410;color:#fff;padding:15px 24px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none}
@@ -183,7 +183,7 @@ foreach ($case_faq as $faq_item) {
   .mc-contact-shell textarea{min-height:120px;resize:vertical}
   .mc-contact-consent{display:flex !important;align-items:flex-start;gap:8px;font-size:12px !important;color:#6b6b64 !important}
   .mc-contact-consent input{margin-top:3px}
-  .mc-contact-submit{display:inline-flex;align-items:center;justify-content:center;border:0;background:#0d9488;color:#fff;padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer}
+  .mc-contact-submit{display:inline-flex;align-items:center;justify-content:center;border:0;background:#08665d;color:#fff;padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer}
   @media(max-width:980px){
     .mc-wrap{width:min(1180px,100% - 40px)}
     .mc-head-grid{grid-template-columns:1fr}
@@ -276,7 +276,7 @@ $bullet_items = !empty($tags) ? array_slice($tags, 0, 5) : [
     <div class="mc-wrap">
       <div class="mc-cover-img">
         <?php if ($hero_cover_url !== "") : ?>
-          <img src="<?php echo esc_url($hero_cover_url); ?>" alt="<?php echo esc_attr($title); ?>" loading="lazy" decoding="async" width="1400" height="900" />
+          <img src="<?php echo function_exists("upsellio_project_image_src") ? upsellio_project_image_src($hero_cover_url) : esc_url($hero_cover_url); ?>" alt="<?php echo esc_attr($title); ?>" loading="eager" fetchpriority="high" decoding="async" width="1400" height="900" />
         <?php else : ?>
           <div class="mc-thumb-stripes"></div>
           <div class="mc-thumb-label">[ desktop mockup — case marketingowy ]</div>
@@ -438,7 +438,7 @@ $bullet_items = !empty($tags) ? array_slice($tags, 0, 5) : [
         <input type="hidden" name="utm_campaign" data-ups-utm="campaign" value="" />
         <input type="hidden" name="landing_url" data-ups-context="landing" value="" />
         <input type="hidden" name="referrer" data-ups-context="referrer" value="" />
-        <input type="text" name="lead_website" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;" />
+        <input type="text" name="lead_website" value="" aria-hidden="true" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;" />
         <?php wp_nonce_field("upsellio_unified_lead_form", "upsellio_lead_form_nonce"); ?>
         <div class="mc-eyebrow">Kontakt</div>
         <h2 class="mc-h2" style="max-width:none;">Chcesz podobny wynik? Napisz.</h2>

@@ -125,3 +125,17 @@ check(substr_count($result, 'rel="canonical"') === 1 && strpos($result,'Second')
 check(substr($fixture, strpos($fixture,'<body>')) === substr($result, strpos($result,'<body>')), "Text unchanged");
 check(upsellio_public_head_cleanup($result, "/portfolio/") === $result, "Idempotent head cleanup");
 check(!upsellio_sitemap_post_is_indexable(new WP_Post(89,"page","landing-marketing-b2b"),"https://upsellio.pl/landing-marketing-b2b/"), "Existing noindex landing excluded");
+
+function wp_get_upload_dir() { return ["baseurl"=>"https://upsellio.pl/wp-content/uploads","basedir"=>__DIR__ . "/fixtures/missing"]; }
+function trailingslashit($p) { return rtrim($p, "/") . "/"; }
+function esc_url($u) { return htmlspecialchars($u, ENT_QUOTES); }
+$base = "https://upsellio.pl/wp-content/uploads/2026/04/";
+check(strpos(upsellio_project_image_src($base . "missing.png"), "data:image/svg+xml;base64,") === 0, "Missing local project image");
+check(upsellio_project_image_src("https://example.org/a.png") === "https://example.org/a.png", "Remote image kept");
+check(upsellio_project_image_src($base . "example.jpg") === $base . "example.jpg", "Other image types kept");
+foreach (["page-portfolio.php","page-portfolio-marketingowe.php","single-portfolio.php","single-marketing_portfolio.php","single-lead_magnet.php","page-audyt-google-ads.php"] as $file) {
+    $source = file_get_contents(__DIR__ . "/../wp-content/themes/upsellio/" . $file);
+    check(strpos($source, '<?php') !== false, "Template present");
+    passthru(escapeshellarg(PHP_BINARY) . ' -n -l ' . escapeshellarg(__DIR__ . "/../wp-content/themes/upsellio/" . $file), $exit);
+    check($exit === 0, "Template syntax");
+}

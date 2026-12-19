@@ -110,7 +110,7 @@ add_action("wp_head", static function () use ($post_id, $title, $schema_descript
   .pf-art{font-family:"DM Sans",system-ui,sans-serif;color:#0a1410;background:#fafaf7;line-height:1.7}
   .pf-art *,.pf-art *::before,.pf-art *::after{box-sizing:border-box}
   .pf-wrap{width:min(1180px,100% - 64px);margin-inline:auto}
-  .pf-eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#0d9488;margin-bottom:14px}
+  .pf-eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#08665d;margin-bottom:14px}
   .pf-eyebrow::before{content:"";width:26px;height:2px;background:#0d9488;border-radius:99px}
   .pf-eyebrow-light{color:#5eead4}
   .pf-eyebrow-light::before{background:#5eead4}
@@ -122,14 +122,14 @@ add_action("wp_head", static function () use ($post_id, $title, $schema_descript
   .pf-divider{height:1px;background:#e7e7e1;margin:32px 0 48px}
   .pf-thumb-stripes{position:absolute;inset:0;background-image:repeating-linear-gradient(135deg,rgba(13,148,136,.12) 0 14px,transparent 14px 28px)}
   .pf-thumb-label{position:absolute;inset:0;display:grid;place-items:center;font-family:ui-monospace,monospace;color:#0f766e;font-size:13px;letter-spacing:1px;text-align:center;padding:0 24px}
-  .pf-crumbs{padding:32px 0 0;font-size:13px;color:#7c7c74}
-  .pf-crumbs a{color:#7c7c74;text-decoration:none;margin-right:8px}
+  .pf-crumbs{padding:32px 0 0;font-size:13px;color:#585952}
+  .pf-crumbs a{color:#585952;text-decoration:none;margin-right:8px}
   .pf-crumbs span{margin-right:8px;color:#c4c4bd}
   .pf-head{padding:48px 0 64px}
   .pf-head-grid{display:grid;grid-template-columns:1fr;gap:32px;align-items:start}
   .pf-meta-row{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:32px;padding-top:24px;border-top:1px solid #e7e7e1}
   .pf-meta-row>div{display:flex;flex-direction:column;gap:2px}
-  .pf-meta-row span{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#7c7c74;font-weight:700}
+  .pf-meta-row span{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#585952;font-weight:700}
   .pf-meta-row strong{font-size:14.5px;font-weight:600;color:#0a1410}
   .pf-side{background:#0a1410;color:#fff;border-radius:20px;padding:28px;position:relative;overflow:hidden}
   .pf-side::before{content:"";position:absolute;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(20,184,166,.2),transparent 65%);right:-80px;top:-80px;pointer-events:none}
@@ -157,21 +157,21 @@ add_action("wp_head", static function () use ($post_id, $title, $schema_descript
   .pf-quote-author{display:flex;align-items:center;gap:12px;padding-top:16px;border-top:1px solid #e7e7e1}
   .pf-avatar{width:40px;height:40px;border-radius:50%;background:#dff8f4;border:1px solid #99f6e4;display:grid;place-items:center;font-family:"Bricolage Grotesque",sans-serif;color:#0f766e;font-weight:800;font-size:13px}
   .pf-quote-author strong{display:block;font-family:"Bricolage Grotesque",sans-serif;font-size:14.5px;font-weight:700}
-  .pf-quote-author span{display:block;font-size:12.5px;color:#7c7c74}
+  .pf-quote-author span{display:block;font-size:12.5px;color:#585952}
   .pf-shots{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:24px 0 32px}
   .pf-shot{margin:0;background:#fff;border:1px solid #e7e7e1;border-radius:14px;overflow:hidden}
   .pf-shot-img{position:relative;aspect-ratio:1.55;background:#dff8f4}
   .pf-shot-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .pf-shot figcaption{padding:12px 16px;font-size:12.5px;color:#7c7c74;border-top:1px solid #e7e7e1}
+  .pf-shot figcaption{padding:12px 16px;font-size:12.5px;color:#585952;border-top:1px solid #e7e7e1}
   .pf-tech{position:static;background:#fff;border:1px solid #e7e7e1;border-radius:18px;padding:24px}
   .pf-tech ul{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:8px}
   .pf-tech ul li{font-size:13.5px;color:#3d3d38;padding-left:18px;position:relative}
-  .pf-tech ul li::before{content:"›";position:absolute;left:0;color:#0d9488;font-weight:900}
-  .pf-tech-link{display:inline-flex;color:#0d9488;font-weight:700;font-size:14px;text-decoration:none}
+  .pf-tech ul li::before{content:"›";position:absolute;left:0;color:#08665d;font-weight:900}
+  .pf-tech-link{display:inline-flex;color:#08665d;font-weight:700;font-size:14px;text-decoration:none}
   .pf-cta{background:#0a1410;color:#fff;padding:80px 0;position:relative;overflow:hidden}
   .pf-cta::before{content:"";position:absolute;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(20,184,166,.2),transparent 65%);right:-200px;top:-300px;pointer-events:none}
   .pf-cta-inner{position:relative;display:flex;justify-content:space-between;align-items:center;gap:32px;flex-wrap:wrap}
-  .pf-btn-primary{display:inline-flex;align-items:center;gap:8px;background:#0d9488;color:#fff;padding:15px 24px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none}
+  .pf-btn-primary{display:inline-flex;align-items:center;gap:8px;background:#08665d;color:#fff;padding:15px 24px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none}
   .pf-related{padding:96px 0 128px}
   .pf-contact{padding:0 0 128px}
   .pf-contact-shell{border:1px solid #e7e7e1;border-radius:22px;background:#fff;padding:28px}
@@ -181,7 +181,7 @@ add_action("wp_head", static function () use ($post_id, $title, $schema_descript
   .pf-contact-shell textarea{min-height:120px;resize:vertical}
   .pf-contact-consent{display:flex !important;align-items:flex-start;gap:8px;font-size:12px !important;color:#6b6b64 !important}
   .pf-contact-consent input{margin-top:3px}
-  .pf-contact-submit{display:inline-flex;align-items:center;justify-content:center;border:0;background:#0d9488;color:#fff;padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer}
+  .pf-contact-submit{display:inline-flex;align-items:center;justify-content:center;border:0;background:#08665d;color:#fff;padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer}
   .pf-sec-head{max-width:780px}
   .pf-rel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
   .pf-rel-card{background:#fff;border:1px solid #e7e7e1;border-radius:18px;overflow:hidden;text-decoration:none;color:inherit;transition:.2s ease}
@@ -189,9 +189,9 @@ add_action("wp_head", static function () use ($post_id, $title, $schema_descript
   .pf-rel-thumb{position:relative;aspect-ratio:1.5;background:#dff8f4}
   .pf-rel-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .pf-rel-body{padding:20px 22px}
-  .pf-rel-tag{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#7c7c74;font-weight:700;margin-bottom:8px}
+  .pf-rel-tag{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#585952;font-weight:700;margin-bottom:8px}
   .pf-rel-card h3{margin:0 0 10px;font-family:"Bricolage Grotesque",sans-serif;font-size:18px;letter-spacing:-.4px;line-height:1.2;font-weight:700}
-  .pf-rel-card strong{font-family:"Bricolage Grotesque",sans-serif;font-size:13px;color:#0d9488}
+  .pf-rel-card strong{font-family:"Bricolage Grotesque",sans-serif;font-size:13px;color:#08665d}
   @media (max-width:1060px){
     .pf-wrap{width:min(1180px,100% - 40px)}
     .pf-head-grid,.pf-content-grid{grid-template-columns:1fr;gap:28px}
@@ -272,7 +272,7 @@ add_action("wp_head", static function () use ($post_id, $title, $schema_descript
     <div class="pf-wrap">
       <div class="pf-cover-img">
         <?php if ($hero_cover_url !== "") : ?>
-          <img src="<?php echo esc_url($hero_cover_url); ?>" alt="<?php echo esc_attr($title); ?>" loading="lazy" decoding="async" width="1400" height="900" />
+          <img src="<?php echo function_exists("upsellio_project_image_src") ? upsellio_project_image_src($hero_cover_url) : esc_url($hero_cover_url); ?>" alt="<?php echo esc_attr($title); ?>" loading="eager" fetchpriority="high" decoding="async" width="1400" height="900" />
         <?php else : ?>
           <div class="pf-thumb-stripes"></div>
           <div class="pf-thumb-label">[ desktop mockup — strona główna projektu ]</div>
@@ -375,7 +375,7 @@ add_action("wp_head", static function () use ($post_id, $title, $schema_descript
             <a class="pf-rel-card" href="<?php echo esc_url(get_permalink($related_project_id)); ?>">
               <div class="pf-rel-thumb">
                 <?php if ($related_image !== "") : ?>
-                  <img src="<?php echo esc_url($related_image); ?>" alt="<?php echo esc_attr(get_the_title($related_project_id)); ?>" loading="lazy" decoding="async" width="900" height="600" />
+                  <img src="<?php echo function_exists("upsellio_project_image_src") ? upsellio_project_image_src($related_image) : esc_url($related_image); ?>" alt="<?php echo esc_attr(get_the_title($related_project_id)); ?>" loading="lazy" decoding="async" width="900" height="600" />
                 <?php else : ?>
                   <div class="pf-thumb-stripes"></div>
                 <?php endif; ?>
@@ -404,7 +404,7 @@ add_action("wp_head", static function () use ($post_id, $title, $schema_descript
         <input type="hidden" name="utm_campaign" data-ups-utm="campaign" value="" />
         <input type="hidden" name="landing_url" data-ups-context="landing" value="" />
         <input type="hidden" name="referrer" data-ups-context="referrer" value="" />
-        <input type="text" name="lead_website" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;" />
+        <input type="text" name="lead_website" value="" aria-hidden="true" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;" />
         <?php wp_nonce_field("upsellio_unified_lead_form", "upsellio_lead_form_nonce"); ?>
         <div class="pf-eyebrow">Kontakt</div>
         <h2 class="pf-h2" style="margin-top:0;">Porozmawiajmy o Twoim projekcie</h2>

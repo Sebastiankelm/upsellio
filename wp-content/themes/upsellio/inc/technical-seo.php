@@ -1154,13 +1154,12 @@ function upsellio_public_head_cleanup(string $html, string $path): string
         return $html;
     }
     $head = substr($html, $start, $end - $start);
-    $v3 = strpos($head, "/upsellio-v3-production/") !== false;
     $canonical = [];
     $described = false;
     $archives = ["/miasta/", "/portfolio/", "/portfolio-marketingowe/", "/lead-magnety/"];
     $clean = preg_replace_callback(
         '~<!--.*?-->|<(script|style|noscript)\b[^>]*>.*?</\1\s*>|<(?:meta|link)\b[^>]*>~is',
-        static function ($match) use (&$canonical, &$described, $path, $v3, $archives) {
+        static function ($match) use (&$canonical, &$described, $path, $archives) {
             $tag = $match[0];
             if (stripos($tag, "<link") === 0) {
                 if (preg_match('~\srel=["\']canonical["\']~i', $tag) &&
@@ -1170,7 +1169,7 @@ function upsellio_public_head_cleanup(string $html, string $path): string
                     }
                     $canonical[$href[1]] = true;
                 }
-                if ($v3 && strpos($tag, "fonts.googleapis.com/css") !== false &&
+                if (strpos($tag, "fonts.googleapis.com/css") !== false &&
                     preg_match('~\srel=["\']stylesheet["\']~i', $tag) && stripos($tag, "onload=") === false &&
                     !preg_match('~\smedia=["\'](?!all["\'])~i', $tag)) {
                     $link = preg_replace('~\smedia=["\']all["\']~i', '', $tag);
@@ -1198,7 +1197,7 @@ function upsellio_public_head_cleanup(string $html, string $path): string
     if (!is_string($clean)) {
         return $html;
     }
-    if ($v3 && strpos($clean, "fonts.googleapis.com/css") !== false && strpos($clean, "ups-font-connect") === false) {
+    if (strpos($clean, "fonts.googleapis.com/css") !== false && strpos($clean, "ups-font-connect") === false) {
         $clean = substr_replace($clean, '<link id="ups-font-connect" rel="preconnect" href="https://consent.cookiebot.com"><link rel="preconnect" href="https://fonts.googleapis.com">'
             . '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>', strlen($opening[0][0]), 0);
     }
@@ -1234,7 +1233,12 @@ function upsellio_public_accessibility_styles()
 .sc-host .gc-pane [style*="color: rgb(127, 134, 129)"],
 .sc-host .gc-pane [style*="color:#7f8681" i],
 .sc-host .gc-pane [style*="color: #7f8681" i]{color:#535e58!important}
-.sc-host .ups-real-caption > span{color:#004d40!important;opacity:1!important}
+.sc-host .ups-real-caption > span{color:#00231e!important;opacity:1!important}
+.op-metric-card .op-metric-card-status,.op-metric-card .op-kpi-change.up{color:#116234!important}
+.sc-host .wt2-cfg > div > div > span,.sc-host .wt2-src-h > span,
+.sc-host span[style*="color: rgb(127, 134, 129)"]{color:#515c56!important}
+.sc-host .hide-s > a.float > span > strong[style*="255, 159, 177"]{color:#a52a50!important}
+.sc-host .hide-s > a.float > span > strong[style*="#ff9fb1" i]{color:#a52a50!important}
 .sc-host li:is(.wr0,.wr1,.wr2,.wr3,.wr4,.wr5){opacity:1!important}
 .sc-host li[class^="wr"] span:is(.wb0,.wb1,.wb2,.wb3,.wb4,.wb5){color:#004c3e!important}
 .sc-host .rc,.sc-host li[class^="wr"] span:is([class^="wp"],[class^="wb"]){animation-timing-function:steps(1,end)!important}
@@ -1245,3 +1249,21 @@ function upsellio_public_accessibility_styles()
 UPS_PUBLIC_A11Y;
 }
 add_action("wp_head", "upsellio_public_accessibility_styles", 105);
+
+/** Use a neutral placeholder only for missing local April portfolio PNGs. */
+function upsellio_project_image_src(string $url): string
+{
+    $uploads = wp_get_upload_dir();
+    $prefix = trailingslashit($uploads["baseurl"]) . "2026/04/";
+    $file = substr($url, strlen($prefix));
+    if (strpos($url, $prefix) !== 0 || !preg_match('/^[a-z0-9_-]+\.png$/iD', $file) ||
+        is_file(trailingslashit($uploads["basedir"]) . "2026/04/" . $file)) {
+        return esc_url($url);
+    }
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620">'
+        . '<rect width="960" height="620" fill="#dcf5ee"/><rect x="110" y="76" width="740" height="468" rx="26" fill="#fff"/>'
+        . '<path d="M110 148h740" stroke="#dcf5ee" stroke-width="5"/><path d="M158 113h2m28 0h2m28 0h2" stroke="#107565" stroke-width="14" stroke-linecap="round"/>'
+        . '<rect x="158" y="196" width="294" height="295" rx="14" fill="#a2e8d6"/><path d="M510 235h233m-233 60h270m-270 44h210" stroke="#28594f" stroke-width="20" stroke-linecap="round"/>'
+        . '<rect x="500" y="405" width="158" height="54" rx="27" fill="#007562"/></svg>';
+    return "data:image/svg+xml;base64," . base64_encode($svg);
+}
