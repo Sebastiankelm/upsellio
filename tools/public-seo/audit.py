@@ -5,7 +5,7 @@ from urllib.request import urlopen
 from xml.etree import ElementTree as ET
 
 BASE = 'https://upsellio.pl/'
-profile, mode = sys.argv[1:]
+profile, mode, part = sys.argv[1:]
 assert profile in ('mobile', 'desktop') and mode in ('all','sample')
 out = Path('reports')
 out.mkdir(exist_ok=True)
@@ -19,13 +19,7 @@ def read(url):
     with urlopen(url, timeout=30) as resp:
         return resp.url, resp.read(5000000).decode('utf-8','replace')
 
-xml = ET.fromstring(read(BASE + 'sitemap.xml')[1])
-urls = list(dict.fromkeys(n.text for n in xml.findall('.//{*}loc') if re.fullmatch(r'https://upsellio\.pl/[a-zA-Z0-9_/%.-]*',n.text or '') and '/crm-app' not in n.text))
-if not urls: raise RuntimeError('No public URLs')
-print('URL count',len(urls),flush=True)
-sample = [BASE, BASE+'kontakt/', BASE+'marketing-google-ads/',BASE+'blog/',urls[0],BASE+'marketing-meta-ads/',BASE+'tworzenie-stron-internetowych/']
-for prefix in ['miasto/','definicje/']:
-    sample.extend([u for u in urls if u.startswith(BASE+prefix) and u!=BASE+prefix][:1])
+urls = sample = ['https://upsellio.pl'+path for path in ["/kontakt/","/","/marketing-google-ads/","/marketing-meta-ads/","/tworzenie-stron-internetowych/","/realizacje/","/blog/","/miasta/","/definicje/","/polityka-prywatnosci/"]][int(part)::3]
 cli=Path(os.environ['RUNNER_TEMP'])/'lab/node_modules/.bin/lighthouse'
 for url in (urls if mode=='all' else sample):
     with tempfile.TemporaryDirectory() as work:
