@@ -1,1 +1,12 @@
-{"schema":1,"action":"idle"}
+{
+  "schema": 1,
+  "request_id": "ads-insights-20261219-b9caf87b",
+  "commit": "b9caf87bb00f4776464fc73b10eb7f3ead056a8a",
+  "files": [
+    {
+      "path": "inc/technical-seo.php",
+      "before": "0c70f13212e1c13f28f2097ac74133a41aa5ec47fe2bbc45e973600ff9b7372a",
+      "after": "eb9cdff541b029ee414dc81824d8e69c4690b98bab04ead258485f80ff24c7ae"
+    }
+  ]
+}
