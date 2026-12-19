@@ -33,7 +33,9 @@ async function geometry(p,w,step){
   try {
    await p.route('**/*',r=>['GET','HEAD'].includes(r.request().method())?r.continue():r.abort());
    await p.goto('https://upsellio.pl'+path,{waitUntil:'domcontentloaded',timeout:35000});
-   await p.locator('h1').first().waitFor();await p.evaluate(()=>document.fonts.ready);
+   await p.locator('h1').first().waitFor();
+   console.log("HEAD",path,JSON.stringify(await p.evaluate(()=>[document.title,document.querySelectorAll('title').length,document.querySelectorAll('h1').length,document.querySelectorAll('meta[name=description][content]:not([content=""])').length,document.querySelectorAll('link[rel=canonical]').length,document.querySelector('link[rel=canonical]')?.href===location.href,document.querySelector('meta[name=robots]')?.content])));
+   await p.evaluate(()=>document.fonts.ready);
    for(const width of widths){await p.setViewportSize({width,height:800});await geometry(p,width,1)}
    await p.setViewportSize({width:360,height:800});
    await c.setOffline(true);
