@@ -1,3 +1,7 @@
+async function size(p,width){
+if(![360,1366].includes(width))return;
+await p.waitForTimeout(300);
+console.log("SIZE",new URL(p.url()).pathname,width,JSON.stringify(await p.evaluate(()=>{let h=document.querySelector('h1'),a=document.querySelector('#ups-v3-directory-promo'),s=document.querySelector('section'),n=document.querySelector('header');return [a?.offsetHeight,n?.getBoundingClientRect().top,getComputedStyle(h).fontSize,getComputedStyle(document.querySelector('h2')||h).fontSize,s.offsetHeight,document.body.scrollHeight,[...document.querySelectorAll('meta[property="og:image"]')].map(e=>e.content),Array.from(document.images).filter(e=>!e.alt&&e.src.includes("v31-")).length]})))}
 const {chromium}=require('playwright-core');
 const pages=["/kontakt/","/","/marketing-google-ads/","/marketing-meta-ads/","/tworzenie-stron-internetowych/","/realizacje/","/blog/","/miasta/","/definicje/","/polityka-prywatnosci/"];
 const widths=[320,360,390,430,768,1366];
@@ -32,14 +36,17 @@ async function geometry(p,w,step){
   p.on('dialog',async d=>{console.log('DIALOG',d.message().slice(0,80));await d.dismiss()});
   try {
    await p.route('**/*',r=>['GET','HEAD'].includes(r.request().method())?r.continue():r.abort());
-   await p.goto('https://upsellio.pl'+path,{waitUntil:'domcontentloaded',timeout:35000});
+   const response=await p.goto('https://upsellio.pl'+path,{waitUntil:'domcontentloaded',timeout:35000});
    await p.locator('h1').first().waitFor();
    console.log("HEAD",path,JSON.stringify(await p.evaluate(()=>[document.title,document.querySelectorAll('title').length,document.querySelectorAll('h1').length,document.querySelectorAll('meta[name=description][content]:not([content=""])').length,document.querySelectorAll('link[rel=canonical]').length,document.querySelector('link[rel=canonical]')?.href===location.href,document.querySelector('meta[name=robots]')?.content])));
    await p.evaluate(()=>document.fonts.ready);
    await p.waitForLoadState("load",{timeout:15000}).catch(()=>{});
    await p.waitForTimeout(1000);
    console.log("BAR",path,await p.locator('.m-bar a').last().getAttribute('href',{timeout:200}).catch(()=>'-'),await p.locator('link[as=script]').count());
-   for(const width of widths){await p.setViewportSize({width,height:800});await geometry(p,width,1)}
+   const og=await p.evaluate(()=>['title','description','type','url','image'].map(k=>[...document.querySelectorAll('meta[property="og:'+k+'"]')].map(e=>e.content)));
+   console.log("OG",path,og.map(a=>a.length).join(','),og.every(a=>a.length===1&&a[0]),og[4][0]);
+   if(path==='/')console.log('IMAGE',await p.evaluate(async url=>{let i=new Image();i.src=url;try{await i.decode();return [i.naturalWidth,i.naturalHeight]}catch{return 'failed'}},og[4][0]));
+   console.log('SSR',path,await p.evaluate(html=>{let d=new DOMParser().parseFromString(html,'text/html');return [...d.images].filter(e=>!e.alt&&e.src.includes("v31-")).length},await response.text()));for(const width of widths){await p.setViewportSize({width,height:800});await size(p,width);await geometry(p,width,1)}
    await p.setViewportSize({width:360,height:800});
    await c.setOffline(true);
    await p.setViewportSize({width:320,height:800});
