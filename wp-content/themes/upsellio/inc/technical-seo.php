@@ -910,7 +910,8 @@ function upsellio_public_copy_output(string $html, int $phase): string
     }
     $path = (string) parse_url((string) ($_SERVER["REQUEST_URI"] ?? "/"), PHP_URL_PATH);
     $html = upsellio_public_head_cleanup($html, $path);
-    return upsellio_public_pricing_navigation_html(upsellio_public_copy_normalize_html($html));
+    $html = upsellio_public_pricing_navigation_html(upsellio_public_copy_normalize_html($html));
+    return upsellio_navigation_contact_layout($html, $path);
 }
 
 function upsellio_public_copy_template($template)
@@ -1266,4 +1267,97 @@ function upsellio_project_image_src(string $url): string
         . '<rect x="158" y="196" width="294" height="295" rx="14" fill="#a2e8d6"/><path d="M510 235h233m-233 60h270m-270 44h210" stroke="#28594f" stroke-width="20" stroke-linecap="round"/>'
         . '<rect x="500" y="405" width="158" height="54" rx="27" fill="#007562"/></svg>';
     return "data:image/svg+xml;base64," . base64_encode($svg);
+}
+
+/** Limit shared V3 contact fixes to top-level menu and footer destinations. */
+function upsellio_navigation_contact_layout(string $html, string $path): string
+{
+    $routes = ["/kontakt/", "/", "/marketing-google-ads/", "/marketing-meta-ads/",
+        "/tworzenie-stron-internetowych/", "/realizacje/", "/blog/", "/miasta/",
+        "/definicje/", "/polityka-prywatnosci/"];
+    $head = stripos($html, "</head>");
+    $body = strripos($html, "</body>");
+    if (!in_array(rtrim($path, "/") . "/", $routes, true) ||
+        $head === false || $body === false || $head >= $body ||
+        strpos($html, 'id="ups-nav-layout"') !== false) {
+        return $html;
+    }
+    $style = <<<'UPS_NAV_CSS'
+<style id="ups-nav-layout">
+#formularz :is(input,textarea,select,button),.ups-web-extra input{scroll-margin-block:96px}
+#formularz :is(h2,h3)[tabindex="-1"]:focus{outline-offset:4px}
+@media(max-width:840px){
+.sc-host .hero:has(:is(#formularz,.u3-search)){grid-template-columns:minmax(0,1fr)!important;box-sizing:border-box;width:100%;padding-inline:clamp(14px,4vw,24px)!important;gap:28px!important}
+.sc-host .hero:has(:is(#formularz,.u3-search)) :is(div,.card,form,select,input,textarea,button){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.sc-host .hero:has(#formularz) h1{font-size:clamp(29px,8.5vw,48px)!important;overflow-wrap:anywhere}
+#formularz :is(input:not([type=checkbox]),textarea,select),.sc-host .u3-search input,.sc-host input[id^=cap-],.ups-web-extra input:not([type=checkbox]){font-size:16px!important}
+#formularz :is(button,select){min-height:44px;white-space:normal!important}
+#formularz .vis3 div:has(>button+button){flex-wrap:wrap}
+.sc-host .m-bar{bottom:calc(12px + env(safe-area-inset-bottom))!important}
+body:has(.m-bar) {padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body:has(:is(input,textarea,select):focus) .m-bar{visibility:hidden!important}
+.ups-web-extra{flex-basis:auto!important;overflow-wrap:anywhere}
+}
+@media(max-width:520px){
+#formularz{padding:16px!important}
+#formularz .vis3 [style*="repeat(2"]{grid-template-columns:minmax(0,1fr)!important}
+#formularz .vis3 [style*="repeat(2"]>*{grid-column:auto!important}
+#formularz .vis3 [style*="repeat(4"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#formularz .vis3 div:has(>button+button)[style*="flex"]>button{flex:1 1 auto!important}
+}
+@media(max-width:840px){
+.sc-host:has(.u3-search) :is(div,section,article,.card,form,input,button){min-width:0!important;box-sizing:border-box;overflow-wrap:anywhere}
+.sc-host:has(.u3-search) [style*="grid-template-columns: repeat(auto-fit"],.sc-host:has(.u3-search) [style*="grid-template-columns:repeat(auto-fit"]{grid-template-columns:minmax(0,1fr)!important}
+.sc-host .dots-bg:has(>div>.tlink){padding-inline:16px!important}
+.sc-host .dots-bg>div:has(>.tlink){min-width:0!important;width:100%;max-width:100%}
+.sc-host :is(.lnk3,.b3),.sc-host div:has(>input[id^=cap-])>button{max-width:100%;min-width:0!important;box-sizing:border-box;white-space:normal!important;overflow-wrap:anywhere}
+.sc-host div:has(>input[id^=cap-]){border-radius:24px!important;height:auto!important;max-height:none!important}
+.sc-host div:has(>input[id^=cap-])>:is(button,input[id^=cap-]){flex:1 1 100%!important;width:100%}
+.sc-host .ups-real-track{transform:scale(.85)!important;transform-origin:center}
+.sc-host .ups-web-extra{grid-template-columns:minmax(0,1fr);color:#151a17}
+}
+</style>
+UPS_NAV_CSS;
+    $script = <<<'UPS_NAV_JS'
+<script id="ups-nav-contact">
+(()=>{
+ const mail='mailto:kontakt@upsellio.pl';
+ let step='', queued=false;
+ function sync(){
+  queued=false;
+  for(const a of document.querySelectorAll('.m-bar a')){
+   if(a.textContent.trim()==='Napisz' && a.pathname==='/kontakt/' && a.origin===location.origin){
+    a.href=mail;
+    a.dataset.ev='email_click';
+    a.removeAttribute('data-dc-tpl');
+   }
+  }
+  const f=document.getElementById('formularz');
+  if(!f)return;
+  const current=f.querySelector('#k-name')?'details':f.querySelector('input[type=checkbox]')?'schedule':f.querySelector('.vis3 button')?'service':'';
+  if(!current||step===current)return;
+  const changed=!!step;
+  step=current;
+  for(const [id,value] of [['k-name','name'],['k-phone','tel'],['k-www','url']]){
+   const field=document.getElementById(id);
+   if(field)field.autocomplete=value;
+  }
+  if(!changed)return;
+  const heading=f.querySelector('.vis3 h2,.vis3 h3');
+  if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
+  const top=f.getBoundingClientRect().top;
+  if(top<80||top>innerHeight/3)window.scrollBy({top:top-88,behavior:'instant'});
+ }
+ new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(sync)}}).observe(document.body,{childList:true,subtree:true});
+ sync();
+})();
+</script>
+UPS_NAV_JS;
+    $html = substr_replace($html, $script, $body, 0);
+    $html = substr_replace($html, $style, $head, 0);
+    // Hydrated bars are handled separately by the script above.
+    return preg_replace_callback('~<a\s[^>]*>\s*Napisz\s*</a>~iu', static function ($match) {
+        return preg_replace('~\bhref=(["\'])(?:https://upsellio\.pl)?/kontakt/?\1~i',
+            'href="mailto:kontakt@upsellio.pl"', $match[0]);
+    }, $html) ?? $html;
 }

@@ -1,0 +1,18 @@
+name: Navigation mobile geometry
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Fetch layout test
+        run: |
+          git init -q
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --no-recurse-submodules --depth=1 origin "$GITHUB_SHA"
+          git checkout "$GITHUB_SHA" -- tools/nav-layout.cjs
+      - run: npm install --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+      - run: node tools/nav-layout.cjs
