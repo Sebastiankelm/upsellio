@@ -1,12 +1,1 @@
-{
-  "schema": 1,
-  "request_id": "mobile-leads-20261219-a341b671",
-  "commit": "a341b671e80563ed2f0ba0355a3ae1414c3e9069",
-  "files": [
-    {
-      "path": "inc/technical-seo.php",
-      "before": "30bec5a92507e8da22b5b92b16b70a4ab43278d7e58aa91a74aa260dcfdca7e7",
-      "after": "9678e4880dde3366f0e5a5254e78e6df1747fe44cf4351978e1c3f700380b34f"
-    }
-  ]
-}
+{"schema":1,"action":"idle"}
