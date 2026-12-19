@@ -1,17 +1,1 @@
-{
-  "schema": 1,
-  "request_id": "ads-insights-20261219-35a32046",
-  "commit": "35a320462b0cb084541ee725ca5bf7648b028e07",
-  "files": [
-    {
-      "path": "inc/crm-app/core.php",
-      "before": "51ebca5afb13dae3a68405ce3eb7d271f8d647e48aaa8aaa604b7101c8dca083",
-      "after": "cb30309dc30f1b5a85b2d84a24d60e140d56b54fbb9231840c2c57036eddd1f3"
-    },
-    {
-      "path": "inc/technical-seo.php",
-      "before": "64b794dc53a91545f2d9bc2cd10962f9ec260e9219d3e61578d4db1f0a9802ed",
-      "after": "0c70f13212e1c13f28f2097ac74133a41aa5ec47fe2bbc45e973600ff9b7372a"
-    }
-  ]
-}
+{"schema":1,"action":"idle"}
