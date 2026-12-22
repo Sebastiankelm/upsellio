@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Upsellio Website Enquiries
  * Description: Separate website enquiries from legacy CRM interactions and protect conversion dispatch.
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 defined('ABSPATH') || exit;
 if (defined('UPSELLIO_ENQUIRIES_LOADED')) return;
@@ -18,6 +18,24 @@ final class Upsellio_Website_Enquiries {
 
     public static function boot() {
         if (get_template() !== 'upsellio') return;
+        remove_action('admin_init','upsellio_ensure_offer_page_exists');
+        remove_action('admin_init','upsellio_ensure_butik_in_primary_menu');
+        remove_action('admin_menu','upsellio_register_admin_hub_menu',1);
+        remove_action('admin_menu','upsellio_hide_scattered_admin_tool_submenus',999);
+        remove_action('admin_menu','upsellio_server_files_tool_menu');
+        remove_action('admin_menu','upsellio_register_lead_sync_debug_menu');
+        remove_action('admin_post_upsellio_save_server_htaccess','upsellio_handle_save_server_htaccess');
+        remove_action('admin_post_upsellio_remove_static_seo_files','upsellio_handle_remove_static_seo_files');
+        remove_action('admin_menu','upsellio_btk_register_admin_page',21);
+        remove_action('wp_footer','upsellio_btk_print_tracker',40);
+        remove_action('wp_footer','upsellio_print_cookie_banner',5);
+        remove_action('upsellio_crm_contact_lead_created','upsellio_btk_on_lead_created');
+        remove_action('wp_ajax_upsellio_btk_track','upsellio_btk_track_ajax');
+        remove_action('wp_ajax_nopriv_upsellio_btk_track','upsellio_btk_track_ajax');
+        add_filter('wp_nav_menu_objects',[self::class,'navigation'],100);
+        add_filter('theme_page_templates',[self::class,'templates'],100);
+        add_action('admin_menu',static function(){remove_menu_page('upsellio-admin');},9999);
+        if (wp_doing_ajax()) self::detachLegacyAjax();
         // Keep the journal, public forms, blog and transactional email independent of the old UI.
         remove_action('init', 'upsellio_crm_app_ensure_bootstrap_page', 2);
         remove_action('init', 'upsellio_crm_app_migrate_access_capability', 1);
@@ -39,23 +57,56 @@ final class Upsellio_Website_Enquiries {
         add_filter('rank_math/sitemap/entry', [self::class,'entry'], 10, 3);
     }
 
+    private static function detachLegacyAjax() {
+        global $wp_filter;
+        $dir = wp_normalize_path(get_template_directory()).'/inc/crm-app/';
+        foreach ($wp_filter as $key=>$hook) {
+            if (strpos($key,'wp_ajax_') !== 0 || !($hook instanceof WP_Hook)) continue;
+            foreach ($hook->callbacks as $priority=>$entries) {
+                foreach ($entries as $entry) {
+                    $fn=$entry['function'];
+                    if (!($fn instanceof Closure) && !(is_string($fn) && function_exists($fn))) continue;
+                    $source=(new ReflectionFunction($fn))->getFileName();
+                    if ($source && strpos(wp_normalize_path($source),$dir)===0 &&
+                        in_array(basename($source),['actions.php','ajax-audit.php','render.php','admin.php'],true)) {
+                        remove_action($key,$fn,$priority);
+                    }
+                }
+            }
+        }
+    }
+
+    public static function navigation($items) {
+        return array_values(array_filter($items,static function($item){
+            $path=trim((string)wp_parse_url($item->url,PHP_URL_PATH),'/');
+            return !in_array($path,['marketing-dla-butiku','crm-app'],true);
+        }));
+    }
+
+    public static function templates($templates) {
+        unset($templates['page-marketing-butiku.php']);
+        return $templates;
+    }
+
     public static function retired() {
-        if (!is_page('crm-app') && !get_query_var('upsellio_crm_app')) return;
+        if (!is_page(['crm-app','marketing-dla-butiku']) && !get_query_var('upsellio_crm_app')) return;
         nocache_headers();
         if (!headers_sent()) header('X-Robots-Tag: noindex, nofollow');
-        wp_die('Panel CRM został wycofany.', 'Upsellio', ['response'=>410]);
+        wp_die('Strona została wycofana.', 'Upsellio', ['response'=>410]);
     }
 
     public static function sitemap($args,$type) {
         if ($type === 'page') {
-            $page = get_page_by_path('crm-app');
-            if ($page) $args['post__not_in'][] = $page->ID;
+            foreach (['crm-app','marketing-dla-butiku'] as $slug) {
+                $page = get_page_by_path($slug);
+                if ($page) $args['post__not_in'][] = $page->ID;
+            }
         }
         return $args;
     }
 
     public static function entry($url,$type,$object) {
-        return $object instanceof WP_Post && $object->post_type === 'page' && $object->post_name === 'crm-app' ? false : $url;
+        return $object instanceof WP_Post && $object->post_type === 'page' && in_array($object->post_name,['crm-app','marketing-dla-butiku'],true) ? false : $url;
     }
 
     public static function menu() {
