@@ -2,13 +2,20 @@
 /**
  * Plugin Name: Upsellio – oferta i miasta
  * Description: Tytuły Rank Math, nagłówki i linki do usług w szablonie Upsellio.
- * Version: 1.1.3
+ * Version: 1.1.4
  */
 defined('ABSPATH') || exit;
 
-require_once __DIR__.'/inline-contact.php';
+if (!function_exists('ups_inline_submit_113')) require_once __DIR__.'/inline-contact.php';
 // Remove only the promo wrapper adjacent to the shared v3 navigation.
-function upsellio_public_layout_113($html) {
+function upsellio_public_layout_114($html) {
+    if (strpos($html, '</body>') !== false && strpos($html,'wt-product.js')===false
+        && rtrim((string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH),'/')==='/realizacje') {
+        $base=plugin_dir_url(__FILE__);
+        $css='<link rel="stylesheet" href="'.esc_url($base.'wt-product.css').'">';
+        $js='<script defer src="'.esc_url($base.'wt-product.js').'"></script>';
+        $html=str_replace(['</head>','</body>'],[$css.'</head>',$js.'</body>'],$html);
+    }
     if (strpos($html, '</body>') !== false && strpos($html,'studio-compare.js')===false
         && rtrim((string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH),'/')==='/tworzenie-stron-internetowych') {
         $base=plugin_dir_url(__FILE__);
@@ -44,7 +51,7 @@ add_action('plugins_loaded', static function () {
     if (is_admin() || wp_doing_ajax() || wp_doing_cron() || !defined('WP_USE_THEMES') || !WP_USE_THEMES
         || isset($_GET['rest_route']) || strpos($_SERVER['REQUEST_URI'] ?? '', '/wp-json/') === 0
         || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') return;
-    ob_start('upsellio_public_layout_113');
+    ob_start('upsellio_public_layout_114');
 }, -10000);
 add_action('wp_head', static function () {
     echo '<style id="upsellio-hide-directory-promo">#ups-v3-directory-promo{display:none!important}</style>';
