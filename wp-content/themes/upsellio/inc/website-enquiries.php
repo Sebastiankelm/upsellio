@@ -33,7 +33,7 @@ function upsellio_web_enquiry_page_path(string $url, bool $same_site = true): st
 function upsellio_web_enquiry_snapshot($check, $lead_id, $meta_key, $meta_value, $prev_value)
 {
     // update_post_meta runs this filter even if the value is unchanged. The
-    // canonical CRM writer sets this marker after all attribution fields.
+    // canonical WWW writer sets this marker after all attribution fields.
     if ($check !== null || $meta_key !== "_upsellio_lead_consent_ua" ||
         get_post_type($lead_id) !== "lead" || !post_type_exists("ups_web_enquiry")) {
         return $check;
@@ -261,7 +261,7 @@ function upsellio_web_enquiry_admin_screen(): void
       </div>
       <h2>Rejestr <?php echo $mode === "contacts" ? "kontaktów" : "zgłoszeń"; ?></h2>
       <div style="overflow:auto"><table class="widefat striped" style="min-width:1250px">
-      <thead><tr><?php foreach (["Data","Kontakt CRM","Usługa / cel","Status","Źródło / medium","Kampania / treść / fraza","Formularz / podstrona / wejście","Urządzenie","Budżet / scoring"] as $h): ?><th><?php echo esc_html($h); ?></th><?php endforeach; ?></tr></thead>
+      <thead><tr><?php foreach (["Data","Kontakt WWW","Usługa / cel","Status","Źródło / medium","Kampania / treść / fraza","Formularz / podstrona / wejście","Urządzenie","Budżet / scoring"] as $h): ?><th><?php echo esc_html($h); ?></th><?php endforeach; ?></tr></thead>
       <tbody><?php foreach (array_slice($records,($page-1)*50,50) as $r): $lead = $r["lead_id"]; ?>
         <tr><td><?php echo esc_html($r["date"]); ?></td>
         <td><a href="<?php echo esc_url(get_edit_post_link($lead, "raw") ?: admin_url("edit.php?post_type=lead")); ?>">#<?php echo (int) $lead; ?> <?php echo esc_html(get_the_title($lead)); ?></a><?php if ($r["test"]) echo " (test)"; ?><br><?php echo esc_html((string) get_post_meta($lead,"_upsellio_lead_email",true)); ?><br><?php echo esc_html((string) get_post_meta($lead,"_upsellio_lead_phone",true)); ?></td>
@@ -572,7 +572,7 @@ function upsellio_web_microform_script(): string
                 const form=select.closest("form");
                 const canonical=form && form.querySelector('input[name="action"][value="upsellio_submit_lead"]');
                 const budget=/budget/.test(select.name),labels=groups[key][budget?"budget":"goals"];
-                // Only write new values for the known canonical CRM fields. A
+                // Only write new values for the known canonical WWW fields. A
                 // third-party form's option contract is not assumed.
                 if(!canonical&&!/^lead_(goal|budget)$/.test(select.name))return;
                 const old=select.value;
@@ -765,6 +765,7 @@ function ups_ad_report($days,$by,$device="",$filter=""){
         $v=static function($k)use($id){return (string)get_post_meta($id,"_ups_web_".$k,true);};
         $lead=(int)$v("lead");
         if(!$lead||get_post_type($lead)!=="lead"||get_post_status($lead)==="trash")continue;
+        if(in_array($v("form"),["contact-click","tel-click","mailto-click"],true))continue;
         if($v("test")==="1"||get_post_meta($lead,"_upsellio_lead_internal_tester",true)==="1"){
             $tests++;if(get_post_meta($id,"_ups_delivery_probe",true))$probe=$id;
             continue;
@@ -776,18 +777,20 @@ function ups_ad_report($days,$by,$device="",$filter=""){
         $last=max($last,$id);
         $rows[$k]["leads"]=($rows[$k]["leads"]??0)+1;
         $all["leads"]=($all["leads"]??0)+1;
-        $crm=(int)get_post_meta($lead,"_upsellio_synced_crm_lead_id",true);
-        if($crm&&get_post_status($crm)&&get_post_status($crm)!=="trash")$linked++;
+        $linked++;
         if(get_post_meta($id,"_ups_ad_mail",true)==="ok")$all["ok"]=($all["ok"]??0)+1;
         if(get_post_meta($id,"_ups_ad_mail",true)==="failed")$errors++;
-        if(isset($seen[$lead]))continue;
-        $seen[$lead]=1;
+        $mail=strtolower(trim((string)get_post_meta($lead,"_upsellio_lead_email",true)));
+        $tel=preg_replace("/[^0-9]/","",(string)get_post_meta($lead,"_upsellio_lead_phone",true));
+        $contactKey=$mail!==""?"m:".$mail:($tel!==""?"t:".$tel:"i:".$lead);
+        if(isset($seen[$contactKey]))continue;
+        $seen[$contactKey]=1;
         $terms=wp_get_object_terms($lead,"lead_status",["fields"=>"slugs"]);
         $status=is_array($terms)?($terms[0]??""):"";
-        $qual=$crm?get_post_meta($crm,"_ups_lead_qualification_status",true):"";
+
         $won=$status==="won";
-        $lost=$status==="lost"||(!$won&&$qual==="rejected");
-        $values=["unique"=>1,"qualified"=>(int)($won||(!$lost&&(in_array($status,["qualified","proposal"],true)||in_array($qual,["qualified","converted"],true)))),"won"=>(int)$won,"lost"=>(int)$lost,"value"=>$won?(float)get_post_meta($lead,"_upsellio_lead_close_value",true):0];
+        $lost=$status==="lost";
+        $values=["unique"=>1,"qualified"=>(int)($won||(!$lost&&(in_array($status,["qualified","proposal"],true)))),"won"=>(int)$won,"lost"=>(int)$lost,"value"=>$won?(float)get_post_meta($lead,"_upsellio_lead_close_value",true):0];
         foreach($values as $e=>$n){$rows[$k][$e]=($rows[$k][$e]??0)+$n;$all[$e]=($all[$e]??0)+$n;}
     }
     uasort($rows,static function($x,$y){return [($y["qualified"]??0),($y["leads"]??0),($y["view"]??0)]<=>[($x["qualified"]??0),($x["leads"]??0),($x["view"]??0)];});
@@ -801,14 +804,14 @@ add_action("admin_menu",static function(){
 function ups_ad_panel(){
     if(!current_user_can("manage_options"))wp_die("Brak dostępu","",["response"=>403]);
     $get=static function($k){return is_string($_GET[$k]??null)?sanitize_text_field(wp_unslash($_GET[$k])):"";};
-    $groups=["campaign"=>"Źródło / medium / kampania","creative"=>"Kreacja · utm_content","term"=>"Fraza · utm_term","device"=>"Urządzenie","landing"=>"Strona wejścia","page"=>"Strona zdarzenia","day"=>"Dzień","form"=>"Formularz CRM","service"=>"Usługa CRM"];
+    $groups=["campaign"=>"Źródło / medium / kampania","creative"=>"Kreacja · utm_content","term"=>"Fraza · utm_term","device"=>"Urządzenie","landing"=>"Strona wejścia","page"=>"Strona zdarzenia","day"=>"Dzień","form"=>"Formularz WWW","service"=>"Usługa WWW"];
     $by=isset($groups[$get("by")])?$get("by"):"campaign";
     $days=in_array((int)$get("days"),[1,7,14,30,90],true)?(int)$get("days"):30;
     $device=in_array($get("device"),["desktop","mobile"],true)?$get("device"):"";
     $filter=substr($get("campaign"),0,80);
     $d=ups_ad_report($days,$by,$device,$filter);$a=$d["all"];
     $rate=static function($n,$base){return $base?number_format_i18n($n*100/$base,1)."%":"–";};
-    $cols=["entry"=>"Wejścia","view"=>"Strony","engaged"=>"15 s","deep"=>"75%","cta"=>"Do kontaktu","tel"=>"Tel.","email"=>"E-mail","start"=>"Start","details"=>"Dane","date"=>"Termin","attempt"=>"Wyślij","error"=>"Błąd","success"=>"Sukces WWW","leads"=>"CRM","unique"=>"Osoby","qualified"=>"Kwalif.","won"=>"Wygrane","lost"=>"Utracone","value"=>"Wartość zł"];
+    $cols=["entry"=>"Wejścia","view"=>"Strony","engaged"=>"15 s","deep"=>"75%","cta"=>"Do kontaktu","tel"=>"Tel.","email"=>"E-mail","start"=>"Start","details"=>"Dane","date"=>"Termin","attempt"=>"Wyślij","error"=>"Błąd","success"=>"Sukces WWW","leads"=>"Zgłoszenia","unique"=>"Osoby","qualified"=>"Kwalif.","won"=>"Wygrane","lost"=>"Utracone","value"=>"Wartość zł"];
     $opts=static function($list,$v){foreach($list as $id=>$name)echo '<option value="'.esc_attr($id).'" '.selected($v,$id,false).'>'.esc_html($name).'</option>';};
     ?>
     <div class="wrap" id="ups-ads">
@@ -821,12 +824,12 @@ function ups_ad_panel(){
     <label>Kampania zawiera<input name="campaign" maxlength="80" value="<?php echo esc_attr($filter);?>"></label>
     <button class="button button-primary">Pokaż</button><a class="button" href="<?php echo esc_url(admin_url("admin.php?page=upsellio-web-leads"));?>">Otwórz zgłoszenia</a></form></section>
     <?php if(!$d["ready"]||$d["cut"])echo '<p role="alert">Dane niepełne. Sprawdź bazę lub skróć zakres raportu.</p>';?>
-    <div class="cards"><?php foreach(["entry"=>"Wejścia ze zgodą","start"=>"Starty formularzy","leads"=>"Zgłoszenia CRM","unique"=>"Kontakty","qualified"=>"Zakwalifikowane","won"=>"Wygrane","value"=>"Wartość wygranych zł"] as $k=>$label)echo '<div>'.esc_html($label).'<b>'.esc_html(number_format_i18n($a[$k]??0,$k==="value"?2:0)).'</b></div>';?></div>
+    <div class="cards"><?php foreach(["entry"=>"Wejścia ze zgodą","start"=>"Starty formularzy","leads"=>"Zgłoszenia WWW","unique"=>"Kontakty","qualified"=>"Zakwalifikowane","won"=>"Wygrane","value"=>"Wartość wygranych zł"] as $k=>$label)echo '<div>'.esc_html($label).'<b>'.esc_html(number_format_i18n($a[$k]??0,$k==="value"?2:0)).'</b></div>';?></div>
     <section><h2>Od wizyty do potwierdzenia</h2>
     <?php foreach(["view","engaged","deep","start","attempt","success","error"] as $k){$num=$a[$k]??0;
     echo '<div class="meter"><span>'.esc_html(["view"=>"Odwiedzone strony","engaged"=>"Aktywne po 15 s","deep"=>"Przewinięcie 75%","start"=>"Start formularza","attempt"=>"Próba wysłania","success"=>"Potwierdzenie WWW","error"=>"Błąd formularza"][$k]).'</span><progress max="'.max(1,$a["view"]??0,$num).'" value="'.$num.'"></progress><strong>'.$num.'</strong></div>';}?>
     <p>Każdy sygnał WWW liczony raz na stronę w sesji karty ze zgodą statystyczną. Sesja wygasa po 30 minutach bez zdarzeń. Telefon i e-mail oznaczają kliknięcia. Starty, błędy i potwierdzenia mogą dotyczyć tej samej sesji.</p>
-    <p>CRM obejmuje zapisane zgłoszenia także bez zgody statystycznej. Kontakt przypisany do ostatniego zgłoszenia w wybranym zakresie i filtrze. Status i wartość wygranej są bieżące. Nie sumuj kontaktów z osobnych filtrów. Brak UTM ogranicza przypisanie. Podziały według usługi i formularza dotyczą tylko CRM.</p></section>
+    <p>Rejestr obejmuje zapisane zgłoszenia także bez zgody statystycznej. Kontakt przypisany do ostatniego zgłoszenia w wybranym zakresie i filtrze. Status i wartość wygranej są bieżące. Nie sumuj kontaktów z osobnych filtrów. Brak UTM ogranicza przypisanie. Podziały według usługi i formularza dotyczą tylko WWW.</p></section>
     <section><h2><?php echo esc_html($groups[$by]);?></h2><p>Od <?php echo esc_html($d["since"]);?> · najpierw grupy z największą liczbą zakwalifikowanych kontaktów. Przewiń w prawo, aby zobaczyć wyniki sprzedaży.</p>
     <div class="scroll"><table class="widefat striped"><thead><tr><th>Grupa</th><?php foreach($cols as $label)echo "<th>".esc_html($label)."</th>";?><th>Jakość</th></tr></thead><tbody>
     <?php foreach($d["rows"] as $key=>$row){echo '<tr><td>'.esc_html($key).'</td>';foreach($cols as $col=>$name)echo '<td>'.esc_html(number_format_i18n($row[$col]??0,$col==="value"?2:0)).'</td>';echo '<td>'.esc_html($rate($row["qualified"]??0,$row["unique"]??0)).'</td></tr>';}?>
@@ -835,13 +838,13 @@ function ups_ad_panel(){
     <section><h2>Opłacalność wybranego zakresu</h2><label>Wydatki na reklamy w zł dla powyższego filtra<input id="ups-cost" type="number" step="0.01" min="0" placeholder="Wpisz koszt z panelu reklam"></label><p id="ups-returns" aria-live="polite"></p>
     <script>(()=>{const el=document.getElementById('ups-cost'),[n,q,w,v]=<?php echo wp_json_encode([$a["unique"]??0,$a["qualified"]??0,$a["won"]??0,$a["value"]??0]);?>;
     el.oninput=()=>{const cost=el.valueAsNumber,price=x=>x?(cost/x).toFixed(2)+' zł':'–';document.getElementById('ups-returns').textContent=cost>0?'Koszt kontaktu '+price(n)+' · kwalifikacji '+price(q)+' · wygranej '+price(w)+' · wartość wygranych / koszt '+(v? (v/cost).toFixed(2)+'×':'–'):''}})();</script>
-    <p>Kwota służy wyłącznie do obliczeń w tej karcie. Wartość wygranych w CRM może różnić się od opłaconych faktur.</p></section>
-    <section><h2>Kontrola dostarczenia</h2><p><?php echo esc_html("Powiązane z dodatkowym rekordem CRM ".$d["linked"]." · powiadomienia przyjęte przez wp_mail ".($a["ok"]??0)." · błędy wysyłki ".$d["errors"]." · testy pominięte ".$d["tests"]);?></p>
+    <p>Kwota służy wyłącznie do obliczeń w tej karcie. Wartość wygranych w rejestrze może różnić się od opłaconych faktur.</p></section>
+    <section><h2>Kontrola dostarczenia</h2><p><?php echo esc_html("Powiązane ze zgłoszeniem WWW ".$d["linked"]." · powiadomienia przyjęte przez wp_mail ".($a["ok"]??0)." · błędy wysyłki ".$d["errors"]." · testy pominięte ".$d["tests"]);?></p>
     <p>Przyjęcie przez serwer wysyłający nie gwarantuje obecności w skrzynce. Historyczne zgłoszenia mogą nie mieć statusu e-mail. Liczniki WWW są przechowywane przez 92 dni.</p></section></div>
     <?php
 }
 
-// Tie mail transport to this request's CRM journal, never to a user-provided ID.
+// Tie mail transport to this request's WWW journal, never to a user-provided ID.
 function ups_ad_mail_result($args,$ok){
     $id=(int)($GLOBALS["ups_ad_journal"]??0);
     if(!$id||!is_array($args)||strpos((string)($args["subject"]??""),"Lead:")===false)return;
@@ -865,8 +868,7 @@ add_action("shutdown",static function(){
     if(!$lead||get_post_type($lead)!=="lead"||get_the_title($lead)!=="Test techniczny UP1912 nie dzwonić")return;
     update_post_meta($id,"_ups_delivery_probe",1);
     update_post_meta($lead,"_upsellio_lead_internal_tester","1");
-    $crm=(int)get_post_meta($lead,"_upsellio_synced_crm_lead_id",true);
-    if($crm)update_post_meta($crm,"_upsellio_lead_internal_tester","1");
+
     wp_clear_scheduled_hook("upsellio_crm_followup_reminder",[$lead]);
     foreach(get_posts(["post_type"=>"lead_task","meta_key"=>"_upsellio_task_lead_id","meta_value"=>$lead,"fields"=>"ids","posts_per_page"=>10]) as $task){
         if(!in_array(get_post_meta($task,"_upsellio_task_type",true),["followup-4h","followup-24h"],true))continue;
@@ -879,9 +881,9 @@ add_filter("rest_prepare_page",static function($response,$post,$request){
     if((int)$post->ID!==947||$request->get_param("context")!=="edit"||!current_user_can("manage_options"))return $response;
     $d=ups_ad_report(30,"campaign");$p=$d["probe"];
     $lead=$p?(int)get_post_meta($p,"_ups_web_lead",true):0;
-    $crm=$lead?(int)get_post_meta($lead,"_upsellio_synced_crm_lead_id",true):0;
+
     $data=$response->get_data();
-    $data["meta"]["ups_ad_health"]=["ready"=>$d["ready"],"totals"=>$d["all"],"groups"=>count($d["rows"]),"errors"=>$d["errors"],"linked"=>$d["linked"],"tests"=>$d["tests"],"probe"=>$p,"lead"=>$lead,"legacy_phone"=>function_exists("upsellio_crm_normalize_diagnosis_phone"),"endpoint_limit"=>function_exists("upsellio_crm_is_endpoint_rate_limited"),"synced"=>$crm&&get_post_status($crm),"mail"=>$p?get_post_meta($p,"_ups_ad_mail",true):""];
+    $data["meta"]["ups_ad_health"]=["ready"=>$d["ready"],"totals"=>$d["all"],"groups"=>count($d["rows"]),"errors"=>$d["errors"],"linked"=>$d["linked"],"tests"=>$d["tests"],"probe"=>$p,"lead"=>$lead,"legacy_phone"=>function_exists("upsellio_crm_normalize_diagnosis_phone"),"endpoint_limit"=>function_exists("upsellio_crm_is_endpoint_rate_limited"),"recorded"=>$lead&&get_post_status($lead),"mail"=>$p?get_post_meta($p,"_ups_ad_mail",true):""];
     $response->set_data($data);
     return $response;
 },20,3);
