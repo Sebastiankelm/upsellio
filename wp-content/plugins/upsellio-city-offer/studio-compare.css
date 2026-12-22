@@ -74,3 +74,12 @@
 .up-phone.up-ready{background:#fff!important}
 @media(max-width:600px){.up-banner.up-ready>div:first-child{max-width:85%}.up-banner.up-ready>div:first-child>:first-child{font-size:21px!important}}
 .up-phone.up-ready>.up-photo{object-position:55% 78%}
+
+#przed-po .u-snapshot{transform:scaleX(-1);border:4px solid white;outline:1px solid #bdc5cc}
+#przed-po .u-snapshot:before{background-position:center bottom}
+#przed-po .u-then .u-menu b{font:italic 700 clamp(18px,2.1cqw,26px) Georgia,serif;letter-spacing:0}
+#przed-po .u-then .u-menu>span{font:14px Arial,sans-serif;text-decoration:underline}
+#przed-po .u-desc{font-family:Arial,sans-serif}
+@container(max-width:740px){#przed-po .u-desc p{line-height:1.28;margin:4px 0}#przed-po .u-former{grid-template-rows:50% 1fr}}
+
+#przed-po .u-cover:before,#przed-po .u-snapshot:before{width:100%;height:100%;background-size:cover;background-position:center}
