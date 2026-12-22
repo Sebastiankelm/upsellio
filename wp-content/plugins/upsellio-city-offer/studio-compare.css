@@ -59,3 +59,16 @@
 #przed-po .u-links{font-size:10px;padding:8px 5px}
 }
 @media(max-width:650px){#przed-po .u-studio{height:440px!important}}
+
+.up-slot{position:relative;isolation:isolate;overflow:hidden}
+.up-slot>.up-photo{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;display:block!important;pointer-events:none;z-index:1}
+.up-slot:not(.up-ready)>.up-photo,.up-room.up-ready>:not(.up-photo),.up-phone.up-ready>:not(.up-photo),.up-banner.up-ready>svg.ill{display:none!important}
+.up-banner.up-ready{min-height:154px;background:#31261d!important}
+.up-banner.up-ready>.up-photo{object-position:center 55%}
+.up-banner.up-ready:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(18,12,7,.82),rgba(22,16,10,.5) 44%,transparent 86%);z-index:2;pointer-events:none}
+.up-banner.up-ready>div:first-child{position:relative;z-index:3;max-width:65%;color:white!important}
+.up-banner.up-ready>div:first-child>:first-child{color:white!important;max-width:265px;line-height:1.07!important;text-wrap:balance}
+.up-banner.up-ready>div:first-child>:nth-child(2){background:#fffaf0!important;color:#221c13!important}
+.up-phone.up-ready{background:#efdcd4!important}
+@media(max-width:600px){.up-banner.up-ready>div:first-child{max-width:85%}.up-banner.up-ready>div:first-child>:first-child{font-size:21px!important}}
+.up-phone.up-ready>.up-photo{object-position:55% 78%}

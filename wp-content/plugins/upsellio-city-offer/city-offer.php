@@ -2,12 +2,12 @@
 /**
  * Plugin Name: Upsellio – oferta i miasta
  * Description: Tytuły Rank Math, nagłówki i linki do usług w szablonie Upsellio.
- * Version: 1.0.5
+ * Version: 1.0.6
  */
 defined('ABSPATH') || exit;
 
 // Remove only the promo wrapper adjacent to the shared v3 navigation.
-function upsellio_public_layout_105($html) {
+function upsellio_public_layout_106($html) {
     if (strpos($html, '</body>') !== false && strpos($html,'studio-compare.js')===false
         && rtrim((string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH),'/')==='/tworzenie-stron-internetowych') {
         $base=plugin_dir_url(__FILE__);
@@ -27,7 +27,7 @@ add_action('plugins_loaded', static function () {
     if (is_admin() || wp_doing_ajax() || wp_doing_cron() || !defined('WP_USE_THEMES') || !WP_USE_THEMES
         || isset($_GET['rest_route']) || strpos($_SERVER['REQUEST_URI'] ?? '', '/wp-json/') === 0
         || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') return;
-    ob_start('upsellio_public_layout_105');
+    ob_start('upsellio_public_layout_106');
 }, -10000);
 add_action('wp_head', static function () {
     echo '<style id="upsellio-hide-directory-promo">#ups-v3-directory-promo{display:none!important}</style>';

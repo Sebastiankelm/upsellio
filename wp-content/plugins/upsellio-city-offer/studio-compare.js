@@ -28,3 +28,27 @@ function draw(){
 }
 let tries=0;function start(){if(draw()||++tries>60)return;setTimeout(start,150)}start();
 })();
+(()=>{
+ const root=document.currentScript.src;
+ function refresh(){
+   const texts=[...document.querySelectorAll('section :is(div,span,h3)')].filter(e=>!e.childElementCount&&!e.closest('#przed-po'));
+   const find=t=>texts.find(e=>e.textContent.trim()===t);
+   const main=find('Kuchnie na wymiar w 6 tygodni')?.parentElement?.parentElement;
+   const phone=find('Projekt pod telefon')?.closest('article')?.firstElementChild;
+   const cards=['Kuchnia dębowa','Zabudowa salonu','Szafa wnękowa'].map(t=>find(t)?.previousElementSibling);
+   if(!main?.querySelector('svg.ill')||!phone||cards.some(e=>!e?.matches('.ph')))return false;
+   [main,...cards,phone].forEach((el,i)=>{
+     if(el.querySelector('.up-photo'))return;
+     const img=document.createElement('img');
+     img.className='up-photo';
+     img.alt=i===4?'Sklep z kosmetykami na ekranie telefonu':'';
+     img.decoding='async';
+     img.onload=()=>el.classList.add('up-ready');
+     el.classList.add('up-slot',i===0?'up-banner':i===4?'up-phone':'up-room');
+     img.src=new URL(['stolarnia','kuchnia','salon','szafa','telefon'][i]+'.jpg',root).href;
+     el.appendChild(img);
+   });
+   return true;
+ }
+ let count=0;function run(){if(!refresh()&&++count<60)setTimeout(run,150)}run();
+})();
