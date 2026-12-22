@@ -321,38 +321,17 @@ function upsellio_crm_create_lead($payload)
         $ownerId
     ) {
     $title = $name !== "" ? $name : ($email !== "" ? $email : "Nowy lead");
-    $leadId = upsellio_crm_find_existing_wp_lead_by_email($email);
-    $isNewLead = $leadId <= 0;
-
-    if ($isNewLead) {
-        $leadId = wp_insert_post([
-            "post_type" => "lead",
-            "post_status" => "publish",
-            "post_title" => $title,
-            "post_content" => $message,
-            "post_author" => $ownerId,
-        ], true);
-
-        if (is_wp_error($leadId)) {
-            return 0;
-        }
-    } else {
-        $existingMessage = (string) get_post_field("post_content", $leadId);
-        $newChunk = trim((string) $message);
-        if ($newChunk !== "") {
-            $merged = trim($existingMessage);
-            if ($merged !== "") {
-                $merged .= "\n\n---\n" . current_time("mysql") . "\n" . $newChunk;
-            } else {
-                $merged = $newChunk;
-            }
-            wp_update_post([
-                "ID" => (int) $leadId,
-                "post_content" => $merged,
-                "post_title" => $title !== "" ? $title : get_the_title((int) $leadId),
-            ]);
-        }
-    }
+    // Each accepted submission is immutable relative to later submissions.
+    if (in_array($formOrigin, ["contact-click","tel-click","mailto-click"], true)) return 0;
+    $leadId = wp_insert_post([
+        "post_type" => "lead",
+        "post_status" => "publish",
+        "post_title" => wp_slash($title),
+        "post_content" => wp_slash($message),
+        "post_author" => $ownerId,
+    ], true);
+    if (is_wp_error($leadId) || (int)$leadId < 1) return 0;
+    if ($eventId === "") $eventId = wp_generate_uuid4();
 
     update_post_meta($leadId, "_upsellio_lead_email", $email);
     update_post_meta($leadId, "_upsellio_lead_company", $company);
@@ -383,7 +362,7 @@ function upsellio_crm_create_lead($payload)
         upsellio_crm_attribute_lead_to_gsc_keyword((int) $leadId, (string) $landingUrl, (string) $referrer);
     }
 
-    if ($isNewLead) {
+    {
         update_post_meta($leadId, "_upsellio_lead_consent_at", $consentTimestamp);
         update_post_meta($leadId, "_upsellio_lead_consent_ip", $consentIp);
         update_post_meta($leadId, "_upsellio_lead_consent_form", $consentForm);
@@ -405,16 +384,8 @@ function upsellio_crm_create_lead($payload)
         wp_set_object_terms($leadId, [$sourceTermId], "lead_source", false);
     }
 
-    if ($isNewLead) {
-        upsellio_crm_add_timeline_event($leadId, "created", "Lead został utworzony.");
-        upsellio_crm_create_followup_tasks_for_owner($leadId, $ownerId);
-    } else {
-        upsellio_crm_add_timeline_event($leadId, "updated", "Scalono nowe zgłoszenie po adresie e-mail.");
-    }
-
-    if ($isNewLead) {
-        do_action("upsellio_crm_contact_lead_created", (int) $leadId);
-    }
+    upsellio_crm_add_timeline_event($leadId, "created", "Zapisano zgłoszenie WWW.");
+    do_action("upsellio_crm_contact_lead_created", (int) $leadId);
 
     return (int) $leadId;
     });
@@ -513,6 +484,7 @@ function upsellio_crm_schedule_followup($lead_id)
     if ($lead_id <= 0) {
         return;
     }
+    if (wp_next_scheduled("upsellio_crm_followup_reminder", [$lead_id])) return;
     wp_schedule_single_event(time() + (24 * HOUR_IN_SECONDS), "upsellio_crm_followup_reminder", [$lead_id]);
 }
 
@@ -639,7 +611,9 @@ function upsellio_crm_send_emails($lead_id, $name, $email, $message)
             ? upsellio_send_crm_mail($backupEmail, $subject, $body, ["type" => "transactional", "allow_internal" => true])
             : false;
     }
+    update_post_meta($lead_id, "_ups_web_mail_state", $adminSent ? "accepted" : "failed");
     if (!$adminSent) {
+        update_option("ups_web_last_mail_failure", time(), false);
         upsellio_crm_add_timeline_event((int) $lead_id, "mail_error", "Nie udało się wysłać powiadomienia e-mail do administratora.");
     }
 
@@ -873,10 +847,7 @@ function upsellio_crm_handle_lead_submission()
 
     if (function_exists("upsellio_is_internal_tracking_user") && upsellio_is_internal_tracking_user()) {
         update_post_meta((int) $leadId, "_upsellio_lead_internal_tester", "1");
-        $crm_synced = (int) get_post_meta((int) $leadId, "_upsellio_synced_crm_lead_id", true);
-        if ($crm_synced > 0) {
-            update_post_meta($crm_synced, "_upsellio_lead_internal_tester", "1");
-        }
+
     }
 
     upsellio_crm_send_emails($leadId, $name, $email, $message);
@@ -955,10 +926,7 @@ function upsellio_crm_handle_mobile_callback()
     }
     if (function_exists("upsellio_is_internal_tracking_user") && upsellio_is_internal_tracking_user()) {
         update_post_meta((int) $leadId, "_upsellio_lead_internal_tester", "1");
-        $crmId = (int) get_post_meta((int) $leadId, "_upsellio_synced_crm_lead_id", true);
-        if ($crmId > 0) {
-            update_post_meta($crmId, "_upsellio_lead_internal_tester", "1");
-        }
+
     }
     upsellio_crm_send_emails($leadId, $name, "", $message);
     upsellio_crm_schedule_followup($leadId);
@@ -1219,7 +1187,7 @@ function upsellio_crm_save_lead_meta($post_id)
     update_post_meta($post_id, "_upsellio_lead_close_value", (float) ($_POST["upsellio_lead_close_value"] ?? 0));
     update_post_meta($post_id, "_upsellio_lead_notes", sanitize_textarea_field(wp_unslash($_POST["upsellio_lead_notes"] ?? "")));
     $ownerId = isset($_POST["upsellio_lead_owner_id"]) ? (int) $_POST["upsellio_lead_owner_id"] : 0;
-    if ($ownerId > 0) {
+    if ($ownerId > 0 && $ownerId !== (int)get_post_field("post_author",$post_id)) {
         wp_update_post([
             "ID" => (int) $post_id,
             "post_author" => $ownerId,
@@ -1245,32 +1213,7 @@ function upsellio_crm_save_lead_meta($post_id)
 }
 add_action("save_post_lead", "upsellio_crm_save_lead_meta");
 
-add_action("set_object_terms", function ($object_id, $terms, $tt_ids, $taxonomy) {
-    if ($taxonomy !== "lead_status") {
-        return;
-    }
-    if (get_post_type((int) $object_id) !== "lead") {
-        return;
-    }
-
-    $hasWon = false;
-    foreach ((array) $terms as $termValue) {
-        $term = is_numeric($termValue)
-            ? get_term((int) $termValue, "lead_status")
-            : get_term_by("slug", (string) $termValue, "lead_status");
-        if ($term && !is_wp_error($term) && ((string) $term->slug) === "won") {
-            $hasWon = true;
-            break;
-        }
-    }
-
-    if ($hasWon && function_exists("upsellio_send_offline_conversion")) {
-        upsellio_send_offline_conversion((int) $object_id);
-    }
-    if ($hasWon && function_exists("upsellio_server_send_closed_won_conversion")) {
-        upsellio_server_send_closed_won_conversion((int) $object_id);
-    }
-}, 10, 4);
+// Only a confirmed payment integration can dispatch a sale. A status edit is not a payment.
 
 function upsellio_crm_admin_columns($columns)
 {
@@ -1855,41 +1798,6 @@ function upsellio_crm_render_reports_page()
     <?php upsellio_crm_render_admin_shell_end(); ?>
     <?php
 }
-
-function upsellio_crm_track_contact_click()
-{
-    check_ajax_referer("upsellio_contact_click", "nonce");
-
-    if (function_exists("upsellio_is_internal_tracking_user") && upsellio_is_internal_tracking_user()) {
-        wp_send_json_success(["skipped_internal" => true]);
-    }
-
-    $type = isset($_POST["contact_type"]) ? sanitize_text_field(wp_unslash($_POST["contact_type"])) : "";
-    $target = isset($_POST["target"]) ? sanitize_text_field(wp_unslash($_POST["target"])) : "";
-    if ($type === "" || $target === "") {
-        wp_send_json_error(["message" => "Missing data"], 400);
-    }
-
-    $source = $type === "tel" ? "tel-click" : "mailto-click";
-    $leadId = upsellio_crm_create_lead([
-        "name" => "Klik kontaktu: " . $type,
-        "email" => $type === "mailto" ? str_replace("mailto:", "", $target) : "",
-        "phone" => $type === "tel" ? str_replace("tel:", "", $target) : "",
-        "message" => "Użytkownik kliknął przycisk kontaktu: {$target}",
-        "form_origin" => "contact-click",
-        "source" => $source,
-        "landing_url" => isset($_POST["landing_url"]) ? esc_url_raw(wp_unslash($_POST["landing_url"])) : "",
-        "referrer" => isset($_POST["referrer"]) ? esc_url_raw(wp_unslash($_POST["referrer"])) : "",
-    ]);
-
-    if ($leadId > 0) {
-        wp_send_json_success(["lead_id" => $leadId]);
-    }
-
-    wp_send_json_error(["message" => "Create failed"], 500);
-}
-add_action("wp_ajax_upsellio_track_contact_click", "upsellio_crm_track_contact_click");
-add_action("wp_ajax_nopriv_upsellio_track_contact_click", "upsellio_crm_track_contact_click");
 
 function upsellio_crm_touch_last_changed(): void
 {

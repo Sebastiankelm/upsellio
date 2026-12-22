@@ -60,11 +60,11 @@ jobs:
           fixture=$(mktemp -d)
           trap 'rm -rf -- "$fixture"' EXIT
           php tests/source-recovery-contract.php "$fixture"
-          php -n -l wp-content/themes/upsellio/inc/crm-app/core.php
+          php -n -l wp-content/themes/upsellio/inc/website-enquiries.php
           php -n tests/web-lead-center-contract.php /tmp/upsellio-web-forms.js
-          php -n tests/crm-regression-smoke.php
-          node tests/crm-research-regression.cjs
-          node --check wp-content/themes/upsellio/inc/crm-app/assets/js/audit.js
+          php -n tests/enquiry-regression.php
+          php -n -l wp-content/themes/upsellio/inc/website-guard.php
+          php -n -l wp-content/themes/upsellio/inc/server-side-tracking.php
           node --check /tmp/upsellio-web-forms.js
           node --check /tmp/upsellio-public-editorial.js
           bash tests/production-deploy-contract.sh

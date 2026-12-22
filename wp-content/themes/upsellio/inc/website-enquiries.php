@@ -1,837 +1,9 @@
 <?php
-
-if (!defined("ABSPATH")) {
-    exit;
-}
-
-/** Global configuration and account credentials are administrator-only. */
-function upsellio_crm_app_user_can_view(string $view): bool
-{
-    return upsellio_crm_app_user_can_access() && (!in_array($view, ["settings", "ca-library", "ca-accounts", "ca-meta-accounts"], true) || current_user_can("manage_options"));
-}
-
-/** Audit profile access follows the underlying client record permissions. */
-function upsellio_crm_app_can_access_audit_client(int $id): bool
-{
-    return $id > 0 && get_post_type($id) === "crm_client" && current_user_can("read_post", $id) && current_user_can("edit_post", $id);
-}
-
-function upsellio_crm_app_user_can_access()
-{
-    return is_user_logged_in() && (current_user_can("manage_options") || current_user_can("upsellio_access_crm"));
-}
-
-/**
- * One-time capability migration: administrators retain access, editors are
- * explicitly opted in. WordPress authors no longer inherit CRM access.
- */
-function upsellio_crm_app_migrate_access_capability(): void
-{
-    if ((string) get_option("ups_crm_access_cap_version", "") === "1") {
-        return;
-    }
-    $editor = get_role("editor");
-    if ($editor) {
-        $editor->add_cap("upsellio_access_crm");
-    }
-    update_option("ups_crm_access_cap_version", "1", false);
-}
-add_action("init", "upsellio_crm_app_migrate_access_capability", 1);
-
-/**
- * Czy aktualne żądanie to publiczna aplikacja CRM (osobna strona, nie wp-admin).
- */
-function upsellio_crm_app_is_crm_app_view(): bool
-{
-    if (is_page("crm-app")) {
-        return true;
-    }
-    $stored_id = (int) get_option("upsellio_crm_app_page_id", 0);
-    if ($stored_id > 0 && is_page($stored_id)) {
-        return true;
-    }
-    $q = get_queried_object();
-    if ($q instanceof WP_Post && $q->post_type === "page" && $q->post_name === "crm-app") {
-        return true;
-    }
-
-    return false;
-}
-
-/**
- * Tworzy stronę „crm-app” przy pierwszym ładowaniu witryny (nie tylko z panelu admina),
- * żeby adres /crm-app/ działał od razu. Używa pierwszego konta administratora do wp_insert_post.
- */
-function upsellio_crm_app_ensure_bootstrap_page(): void
-{
-    if (wp_doing_ajax() || wp_installing()) {
-        return;
-    }
-
-    $slug = "crm-app";
-    $page = get_page_by_path($slug);
-    // Po restore kopii strona „crm-app” często jest szkicem / private — wtedy WordPress zwraca 404.
-    if ($page instanceof WP_Post && $page->post_name === $slug) {
-        if ($page->post_status !== "publish") {
-            $pub = wp_update_post(
-                [
-                    "ID" => (int) $page->ID,
-                    "post_status" => "publish",
-                ],
-                true
-            );
-            if (!is_wp_error($pub)) {
-                update_option("upsellio_crm_app_page_id", (string) (int) $page->ID, false);
-                flush_rewrite_rules(false);
-            }
-
-            return;
-        }
-        if ((int) get_option("upsellio_crm_app_page_id", 0) !== (int) $page->ID) {
-            update_option("upsellio_crm_app_page_id", (string) (int) $page->ID, false);
-        }
-
-        return;
-    }
-
-    $users = get_users([
-        "role" => "administrator",
-        "number" => 1,
-        "fields" => ["ID"],
-    ]);
-    $uid = isset($users[0]) ? (int) $users[0]->ID : 0;
-    if ($uid <= 0) {
-        return;
-    }
-
-    $prev = get_current_user_id();
-    wp_set_current_user($uid);
-    $pid = wp_insert_post(
-        [
-            "post_type" => "page",
-            "post_status" => "publish",
-            "post_name" => $slug,
-            "post_title" => "CRM App",
-            "post_content" => "",
-        ],
-        true
-    );
-    wp_set_current_user($prev);
-
-    if (!is_wp_error($pid) && $pid > 0) {
-        update_option("upsellio_crm_app_page_id", (string) (int) $pid, false);
-        if (get_option("upsellio_crm_app_flush_rewrite_v1", "") === "") {
-            flush_rewrite_rules(false);
-            update_option("upsellio_crm_app_flush_rewrite_v1", "1", false);
-        }
-    }
-}
-add_action("init", "upsellio_crm_app_ensure_bootstrap_page", 2);
-
-function upsellio_crm_app_register_query_var($vars)
-{
-    $vars[] = "upsellio_crm_app";
-    return $vars;
-}
-add_filter("query_vars", "upsellio_crm_app_register_query_var");
-
-function upsellio_crm_app_post_statuses_visible()
-{
-    return ["publish", "draft", "private", "pending"];
-}
-
-function upsellio_crm_count_posts_all_statuses($post_type)
-{
-    $post_type = sanitize_key((string) $post_type);
-    $counts = $post_type !== "" ? wp_count_posts($post_type) : null;
-    if (!is_object($counts)) {
-        return 0;
-    }
-    return (int) $counts->publish + (int) $counts->draft + (int) $counts->pending + (int) $counts->private + (int) $counts->future;
-}
-
-function upsellio_crm_app_compute_active_mrr()
-{
-    if (!post_type_exists("crm_client")) {
-        return 0.0;
-    }
-    $posts = get_posts([
-        "post_type" => "crm_client",
-        "post_status" => upsellio_crm_app_post_statuses_visible(),
-        "posts_per_page" => 500,
-        "meta_query" => [
-            "relation" => "AND",
-            [
-                "key" => "_ups_client_is_recurring",
-                "value" => "1",
-            ],
-            [
-                "key" => "_ups_client_subscription_status",
-                "value" => "active",
-            ],
-        ],
-    ]);
-    $sum = 0.0;
-    foreach ($posts as $p) {
-        $sum += (float) get_post_meta((int) $p->ID, "_ups_client_monthly_value", true);
-    }
-
-    return $sum;
-}
-
-function upsellio_crm_app_purge_legacy_global_activity_option()
-{
-    if (get_option("_upsellio_crm_purged_global_activity_log_v1", "") !== "") {
-        return;
-    }
-    delete_option("ups_crm_activity_log");
-    update_option("_upsellio_crm_purged_global_activity_log_v1", "1", false);
-}
-add_action("init", "upsellio_crm_app_purge_legacy_global_activity_option", 3);
-
-/**
- * Zbiera ostatnie wpisy z meta `_ups_{entity}_activity_log` (bez wp_options).
- *
- * @return array<int, array{entity_type:string,entity_id:int,entry:array}>
- */
-function upsellio_crm_app_collect_recent_activity_entries($limit = 40, $inbox_only = false)
-{
-    $limit = max(5, min(200, (int) $limit));
-    $st = upsellio_crm_app_post_statuses_visible();
-    $batches = [
-        ["pt" => "crm_offer", "et" => "offer", "count" => 35],
-        ["pt" => "crm_client", "et" => "client", "count" => 25],
-        ["pt" => "lead_task", "et" => "task", "count" => 25],
-        ["pt" => "crm_contract", "et" => "contract", "count" => 18],
-        ["pt" => "crm_lead", "et" => "lead", "count" => 15],
-        ["pt" => "crm_prospect", "et" => "prospect", "count" => 15],
-        ["pt" => "crm_contact", "et" => "contact", "count" => 12],
-        ["pt" => "crm_service", "et" => "service", "count" => 10],
-        ["pt" => "ups_followup_template", "et" => "followup", "count" => 8],
-        ["pt" => "crm_offer_layout", "et" => "offer_layout", "count" => 6],
-        ["pt" => "crm_contract_layout", "et" => "contract_layout", "count" => 6],
-    ];
-    $rows = [];
-    foreach ($batches as $b) {
-        $pt = (string) ($b["pt"] ?? "");
-        $et = (string) ($b["et"] ?? "");
-        $count = (int) ($b["count"] ?? 20);
-        if ($pt === "" || $et === "" || !post_type_exists($pt)) {
-            continue;
-        }
-        $ids = get_posts([
-            "post_type" => $pt,
-            "post_status" => $st,
-            "posts_per_page" => max(1, $count),
-            "orderby" => "modified",
-            "order" => "DESC",
-            "fields" => "ids",
-        ]);
-        $meta_key = "_ups_" . $et . "_activity_log";
-        foreach ($ids as $pid) {
-            $pid = (int) $pid;
-            $log = get_post_meta($pid, $meta_key, true);
-            if (!is_array($log)) {
-                continue;
-            }
-            foreach ($log as $entry) {
-                if (!is_array($entry)) {
-                    continue;
-                }
-                $ts_raw = (string) ($entry["ts"] ?? "");
-                $ts_u = $ts_raw !== "" ? strtotime($ts_raw) : false;
-                $rows[] = [
-                    "entity_type" => $et,
-                    "entity_id" => $pid,
-                    "entry" => $entry,
-                    "_ts_sort" => $ts_u !== false ? (int) $ts_u : 0,
-                ];
-            }
-        }
-    }
-    usort($rows, static function ($a, $b) {
-        return ($b["_ts_sort"] ?? 0) <=> ($a["_ts_sort"] ?? 0);
-    });
-    if ($inbox_only) {
-        $rows = array_values(array_filter($rows, static function ($r) {
-            $ev = strtolower((string) (($r["entry"] ?? [])["event"] ?? ""));
-            return (strpos($ev, "followup") !== false)
-                || (strpos($ev, "inbound") !== false)
-                || (strpos($ev, "email") !== false);
-        }));
-    }
-    $rows = array_slice($rows, 0, $limit);
-    foreach ($rows as &$r) {
-        unset($r["_ts_sort"]);
-    }
-    unset($r);
-
-    return $rows;
-}
-
-function upsellio_crm_app_get_tasks_query_args($posts_per_page = 500)
-{
-    $args = [
-        "post_type" => "lead_task",
-        "post_status" => upsellio_crm_app_post_statuses_visible(),
-        "posts_per_page" => max(1, (int) $posts_per_page),
-        "orderby" => "date",
-        "order" => "DESC",
-    ];
-    if (!current_user_can("manage_options")) {
-        $args["author"] = get_current_user_id();
-    }
-
-    return $args;
-}
-
-function upsellio_crm_app_sort_tasks_by_priority(array $tasks)
-{
-    if ($tasks === []) {
-        return $tasks;
-    }
-    usort($tasks, static function ($a, $b) {
-        $pa = (int) get_post_meta((int) $a->ID, "_upsellio_task_priority_score", true);
-        $pb = (int) get_post_meta((int) $b->ID, "_upsellio_task_priority_score", true);
-        if ($pa === $pb) {
-            return (int) $b->ID <=> (int) $a->ID;
-        }
-
-        return $pb <=> $pa;
-    });
-
-    return $tasks;
-}
-
-/**
- * Prefetch meta dla list — redukcja N+1 przy wielu get_post_meta w renderze.
- *
- * @param array<int, WP_Post|int> $posts
- */
-function upsellio_crm_app_prime_post_meta_cache(array $posts): void
-{
-    if ($posts === []) {
-        return;
-    }
-    $ids = [];
-    foreach ($posts as $p) {
-        if ($p instanceof WP_Post) {
-            $ids[] = (int) $p->ID;
-        } elseif (is_int($p) || (is_string($p) && ctype_digit($p))) {
-            $ids[] = (int) $p;
-        }
-    }
-    $ids = array_values(array_unique(array_filter($ids)));
-    if ($ids !== []) {
-        update_meta_cache("post", $ids);
-    }
-}
-
-/**
- * Collect complete metric input in stable batches; the result is still held in memory.
- */
-function upsellio_crm_app_collect_metric_posts(string $post_type, array $extra = []): array
-{
-    if (!post_type_exists($post_type)) {
-        return [];
-    }
-    $posts = [];
-    $page = 1;
-    do {
-        $batch = get_posts(array_merge([
-            "post_type" => $post_type,
-            "post_status" => upsellio_crm_app_post_statuses_visible(),
-        ], $extra, [
-            "posts_per_page" => 250,
-            "paged" => $page++,
-            "orderby" => "ID",
-            "order" => "ASC",
-            "no_found_rows" => true,
-        ]));
-        foreach ($batch as $post) {
-            if (current_user_can("edit_post", $post->ID)) {
-                $posts[] = $post;
-            }
-        }
-    } while (count($batch) === 250);
-    return $posts;
-}
-
-/** Primary list pagination, separate from relationship selects and metrics. */
-function upsellio_crm_app_list_page(string $post_type, array $extra = []): array
-{
-    $type = get_post_type_object($post_type);
-    if (!$type) {
-        return ["posts" => [], "page" => 1, "pages" => 0, "total" => 0];
-    }
-    $page = isset($_GET["crm_page"]) ? max(1, (int) wp_unslash($_GET["crm_page"])) : 1;
-    $args = array_merge([
-        "post_type" => $post_type,
-        "post_status" => upsellio_crm_app_post_statuses_visible(),
-        "perm" => "readable",
-        "posts_per_page" => 50,
-        "orderby" => ["modified" => "DESC", "ID" => "DESC"],
-        "no_found_rows" => false,
-    ], $extra);
-    if (!current_user_can($type->cap->edit_others_posts)) {
-        $args["author"] = get_current_user_id();
-    }
-    $query = new WP_Query(array_merge($args, ["paged" => $page]));
-    $pages = (int) $query->max_num_pages;
-    if ($page > max(1, $pages)) {
-        $page = max(1, $pages);
-        $query = new WP_Query(array_merge($args, ["paged" => $page]));
-        $pages = (int) $query->max_num_pages;
-    }
-    return [
-        "posts" => array_values(array_filter($query->posts, static function ($post) {
-            return current_user_can("edit_post", $post->ID);
-        })),
-        "page" => $page,
-        "pages" => $pages,
-        "total" => (int) $query->found_posts,
-    ];
-}
-
-/** Paginate already filtered, priority-sorted records (tasks and calendar share data). */
-/** One canonical column for each deal; terminal status takes precedence. */
-/** Parse a calendar wall-clock value in the site's timezone, without silent normalization. */
-function upsellio_crm_app_parse_local_datetime(string $raw)
-{
-    $raw = str_replace("T", " ", trim($raw));
-    if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?$/D', $raw)) {
-        return false;
-    }
-    $format = strlen($raw) === 16 ? "Y-m-d H:i" : "Y-m-d H:i:s";
-    $date = DateTimeImmutable::createFromFormat("!" . $format, $raw, wp_timezone());
-    if (!$date || $date->format($format) !== $raw) {
-        return false;
-    }
-    return $date->getTimestamp();
-}
-
-/** Shared business-hour grid. The end is exclusive: 15:00–16:00 is the final slot. */
-function upsellio_crm_app_calendar_work_hours(): array
-{
-    return ["start" => 8, "end" => 16];
-}
-
-/** Retain appointments outside the grid, limited to the selected local week. */
-function upsellio_crm_app_calendar_outside_hours(array $by_day, DateTimeImmutable $week_start): array
-{
-    $hours = upsellio_crm_app_calendar_work_hours();
-    $first = $week_start->format("Y-m-d");
-    $last = $week_start->modify("+7 days")->format("Y-m-d");
-    $outside = [];
-    foreach ($by_day as $day => $items) {
-        if ($day < $first || $day >= $last) {
-            continue;
-        }
-        foreach ($items as $item) {
-            $hour = (int) ($item["hour"] ?? -1);
-            if ($hour < $hours["start"] || $hour >= $hours["end"]) {
-                $item["date"] = $day;
-                $outside[] = $item;
-            }
-        }
-    }
-    usort($outside, static function ($a, $b) {
-        return strcmp($a["date"] . " " . ($a["time"] ?? ""), $b["date"] . " " . ($b["time"] ?? ""));
-    });
-    return $outside;
-}
-
-function upsellio_crm_app_calendar_week(int $offset): DateTimeImmutable
-{
-    $offset = max(-260, min(260, $offset));
-    return (new DateTimeImmutable("today", wp_timezone()))->modify("monday this week")->modify(sprintf("%+d weeks", $offset));
-}
-
-function upsellio_crm_app_pipeline_bucket(string $status, string $stage): string
-{
-    if (in_array($status, ["won", "lost"], true)) {
-        return $status;
-    }
-    if ($status === "sent") {
-        return "offer_sent";
-    }
-    return in_array($stage, ["awareness", "consideration", "decision"], true) ? $stage : "awareness";
-}
-
-function upsellio_crm_app_slice_list_page(array $posts, int $requested_page, int $per_page = 50): array
-{
-    $per_page = max(1, $per_page);
-    $total = count($posts);
-    $pages = (int) ceil($total / $per_page);
-    $page = max(1, min($requested_page, max(1, $pages)));
-    return [
-        "posts" => array_slice($posts, ($page - 1) * $per_page, $per_page),
-        "page" => $page,
-        "pages" => $pages,
-        "total" => $total,
-    ];
-}
-
-function upsellio_crm_app_load_render_collections($view, $template_studio_tab, $inbox_ctx = null)
-{
-    $st = upsellio_crm_app_post_statuses_visible();
-    $empty = [
-        "clients" => [],
-        "offers" => [],
-        "followups" => [],
-        "prospects" => [],
-        "leads" => [],
-        "contacts" => [],
-        "services" => [],
-        "tasks" => [],
-        "contracts" => [],
-        "offer_layout_templates" => [],
-        "contract_layout_templates" => [],
-        "contract_template_html" => "",
-        "contract_template_css" => "",
-        "inbox_offers" => [],
-        "inbox_list_total" => 0,
-        "inbox_list_page" => 1,
-        "inbox_list_per_page" => 30,
-        "list_page" => null,
-        "lead_metric_posts" => [],
-        "client_metric_posts" => [],
-        "offer_metric_posts" => [],
-    ];
-
-    $qlist = static function ($post_type, $n, $orderby = "modified", $order = "DESC") use ($st) {
-        if (!post_type_exists($post_type)) {
-            return [];
-        }
-
-        return get_posts([
-            "post_type" => $post_type,
-            "post_status" => $st,
-            "posts_per_page" => max(1, (int) $n),
-            "orderby" => $orderby,
-            "order" => $order,
-        ]);
-    };
-
-    switch ($view) {
-        case "dashboard":
-            $empty["clients"] = $qlist("crm_client", 12);
-            $empty["contracts"] = $qlist("crm_contract", 8);
-            if (post_type_exists("crm_lead")) {
-                $empty["leads"] = upsellio_crm_app_collect_metric_posts("crm_lead");
-            }
-            $empty["offers"] = upsellio_crm_app_collect_metric_posts("crm_offer");
-            if (post_type_exists("lead_task")) {
-                $ta = upsellio_crm_app_get_tasks_query_args(150);
-                $empty["tasks"] = upsellio_crm_app_sort_tasks_by_priority(upsellio_crm_app_collect_metric_posts("lead_task", $ta));
-            }
-
-            upsellio_crm_app_prime_post_meta_cache(array_merge(
-                $empty["leads"],
-                $empty["offers"],
-                $empty["clients"],
-                $empty["contracts"],
-                $empty["tasks"]
-            ));
-
-            return $empty;
-
-        case "leads":
-            $empty["lead_metric_posts"] = upsellio_crm_app_collect_metric_posts("crm_lead");
-            $tab = isset($_GET["lead_tab"]) ? sanitize_key(wp_unslash($_GET["lead_tab"])) : "all";
-            $filters = [];
-            if (in_array($tab, ["new", "contact"], true)) {
-                $values = $tab === "new" ? ["new", ""] : ["new", "", "nurturing"];
-                $filters["meta_query"] = [
-                    "relation" => "OR",
-                    ["key" => "_ups_lead_qualification_status", "compare" => "NOT EXISTS"],
-                    ["key" => "_ups_lead_qualification_status", "value" => $values, "compare" => "IN"],
-                ];
-            } elseif (in_array($tab, ["qualified", "rejected", "converted"], true)) {
-                $filters["meta_query"] = [["key" => "_ups_lead_qualification_status", "value" => $tab]];
-            }
-            $search = sanitize_text_field(wp_unslash($_GET["lead_q"] ?? ""));
-            $source = sanitize_text_field(wp_unslash($_GET["lead_source_filter"] ?? ""));
-            if ($search !== "") {
-                $filters["s"] = $search;
-            }
-            if ($source !== "") {
-                $status_query = $filters["meta_query"] ?? [];
-                $filters["meta_query"] = ["relation" => "AND", ["key" => "_ups_lead_source", "value" => $source]];
-                if ($status_query) {
-                    $filters["meta_query"][] = $status_query;
-                }
-            }
-            $empty["list_page"] = upsellio_crm_app_list_page("crm_lead", $filters);
-            $empty["leads"] = $empty["list_page"]["posts"];
-            if (isset($_GET["lead_id"])) {
-                $empty["list_page"] = null;
-                $target_id = (int) wp_unslash($_GET["lead_id"]);
-                $target = $target_id > 0 ? get_post($target_id) : null;
-                $empty["leads"] = $target instanceof WP_Post && $target->post_type === "crm_lead" && in_array($target->post_status, $st, true) && current_user_can("read_post", $target_id) && current_user_can("edit_post", $target_id) ? [$target] : [];
-            }
-            upsellio_crm_app_prime_post_meta_cache($empty["leads"]);
-
-            return $empty;
-
-        case "clients":
-            $empty["client_metric_posts"] = upsellio_crm_app_collect_metric_posts("crm_client");
-            $empty["list_page"] = upsellio_crm_app_list_page("crm_client");
-            $empty["clients"] = $empty["list_page"]["posts"];
-            return $empty;
-
-        case "account-360":
-        case "research":
-            $empty["clients"] = $qlist("crm_client", 300);
-            upsellio_crm_app_prime_post_meta_cache($empty["clients"]);
-
-            return $empty;
-
-        case "client-edit":
-            return $empty;
-
-        case "contacts":
-            $empty["clients"] = $qlist("crm_client", 300);
-            $empty["list_page"] = upsellio_crm_app_list_page("crm_contact");
-            $empty["contacts"] = $empty["list_page"]["posts"];
-            if (isset($_GET["contact_id"])) {
-                $empty["list_page"] = null;
-                $target_id = (int) wp_unslash($_GET["contact_id"]);
-                $target = $target_id > 0 ? get_post($target_id) : null;
-                $empty["contacts"] = $target instanceof WP_Post && $target->post_type === "crm_contact" && in_array($target->post_status, $st, true) && current_user_can("read_post", $target_id) && current_user_can("edit_post", $target_id) ? [$target] : [];
-            }
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["clients"], $empty["contacts"]));
-
-            return $empty;
-
-        case "services":
-            $empty["clients"] = $qlist("crm_client", 300);
-            $empty["services"] = $qlist("crm_service", 300);
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["clients"], $empty["services"]));
-
-            return $empty;
-
-        case "offers":
-            $empty["clients"] = $qlist("crm_client", 300);
-            $empty["offer_metric_posts"] = upsellio_crm_app_collect_metric_posts("crm_offer");
-            $offer_status = sanitize_key(wp_unslash($_GET["offer_status_filter"] ?? ""));
-            $offer_filters = [];
-            if (in_array($offer_status, ["open", "sent", "won", "lost"], true)) {
-                $offer_filters["meta_query"] = [["key" => "_ups_offer_status", "value" => $offer_status]];
-            }
-            $empty["list_page"] = upsellio_crm_app_list_page("crm_offer", $offer_filters);
-            $empty["offers"] = $empty["list_page"]["posts"];
-            $empty["followups"] = $qlist("ups_followup_template", 300);
-            $empty["offer_layout_templates"] = $qlist("crm_offer_layout", 200, "title", "ASC");
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["clients"], $empty["offers"]));
-
-            return $empty;
-
-        case "template-studio":
-            if ($template_studio_tab === "contract") {
-                $empty["contract_layout_templates"] = $qlist("crm_contract_layout", 200, "title", "ASC");
-            } else {
-                $empty["offer_layout_templates"] = $qlist("crm_offer_layout", 200, "title", "ASC");
-            }
-
-            return $empty;
-
-        case "pipeline":
-            $empty["clients"] = $qlist("crm_client", 300);
-            $empty["offers"] = upsellio_crm_app_collect_metric_posts("crm_offer");
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["clients"], $empty["offers"]));
-
-            return $empty;
-
-        case "contracts":
-            $empty["clients"] = $qlist("crm_client", 300);
-            $empty["offers"] = $qlist("crm_offer", 300);
-            $empty["list_page"] = upsellio_crm_app_list_page("crm_contract");
-            $empty["contracts"] = $empty["list_page"]["posts"];
-            $empty["contract_layout_templates"] = $qlist("crm_contract_layout", 200, "title", "ASC");
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["clients"], $empty["offers"], $empty["contracts"]));
-
-            return $empty;
-
-        case "contract-detail":
-            $empty["clients"] = $qlist("crm_client", 300);
-            $empty["offers"] = $qlist("crm_offer", 300);
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["clients"], $empty["offers"]));
-
-            return $empty;
-
-        case "followups":
-            $empty["followups"] = $qlist("ups_followup_template", 300);
-
-            return $empty;
-
-        case "tasks":
-        case "calendar":
-            if (post_type_exists("lead_task")) {
-                $empty["tasks"] = upsellio_crm_app_sort_tasks_by_priority(upsellio_crm_app_collect_metric_posts("lead_task", upsellio_crm_app_get_tasks_query_args(500)));
-            }
-            $empty["offers"] = $qlist("crm_offer", 300);
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["tasks"], $empty["offers"]));
-
-            return $empty;
-
-        case "prospecting":
-            $empty["prospects"] = $qlist("crm_prospect", 300);
-            upsellio_crm_app_prime_post_meta_cache($empty["prospects"]);
-
-            return $empty;
-
-        case "inbox":
-            if (post_type_exists("crm_offer")) {
-                if (is_array($inbox_ctx) && function_exists("upsellio_inbox_query_list")) {
-                    $inbox_result = upsellio_inbox_query_list([
-                        "folder" => (string) ($inbox_ctx["folder"] ?? "fld_inbox"),
-                        "flag" => (string) ($inbox_ctx["flag"] ?? ""),
-                        "bucket" => (string) ($inbox_ctx["bucket"] ?? "all"),
-                        "segment" => (string) ($inbox_ctx["segment"] ?? ""),
-                        "search" => (string) ($inbox_ctx["search"] ?? ""),
-                        "page" => (int) ($inbox_ctx["page"] ?? 1),
-                        "post_statuses" => $st,
-                    ]);
-                    $empty["inbox_offers"] = $inbox_result["posts"];
-                    $empty["inbox_list_total"] = $inbox_result["total"];
-                    $empty["inbox_list_page"] = $inbox_result["page"];
-                    $empty["inbox_list_per_page"] = $inbox_result["per_page"];
-                } else {
-                    $empty["inbox_offers"] = get_posts([
-                        "post_type" => "crm_offer",
-                        "post_status" => $st,
-                        "posts_per_page" => 80,
-                        "meta_query" => [[
-                            "key" => "_ups_offer_inbox_thread",
-                            "compare" => "EXISTS",
-                        ]],
-                        "orderby" => "modified",
-                        "order" => "DESC",
-                        "update_post_meta_cache" => false,
-                        "update_post_term_cache" => false,
-                    ]);
-                    $empty["inbox_list_total"] = count($empty["inbox_offers"]);
-                    $empty["inbox_list_page"] = 1;
-                    $empty["inbox_list_per_page"] = max(1, count($empty["inbox_offers"]));
-                }
-                $empty["offers"] = $qlist("crm_offer", 250);
-            }
-
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["inbox_offers"], $empty["offers"]));
-
-            return $empty;
-
-        case "engine":
-            return $empty;
-
-        case "alerts":
-            $empty["offers"] = $qlist("crm_offer", 300);
-            if (post_type_exists("lead_task")) {
-                $ta = upsellio_crm_app_get_tasks_query_args(300);
-                $empty["tasks"] = upsellio_crm_app_sort_tasks_by_priority(get_posts($ta));
-            }
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["offers"], $empty["tasks"]));
-
-            return $empty;
-
-        case "analytics":
-            $empty["offers"] = $qlist("crm_offer", 300);
-            $empty["contracts"] = $qlist("crm_contract", 300);
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["offers"], $empty["contracts"]));
-
-            return $empty;
-
-        case "suggestions":
-            return $empty;
-
-        case "deals":
-            $empty["clients"] = $qlist("crm_client", 300);
-            $empty["list_page"] = upsellio_crm_app_list_page("crm_offer");
-            $empty["offers"] = $empty["list_page"]["posts"];
-            $empty["followups"] = $qlist("ups_followup_template", 300);
-            $empty["offer_layout_templates"] = $qlist("crm_offer_layout", 200, "title", "ASC");
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["clients"], $empty["offers"]));
-
-            return $empty;
-
-        case "contact-queue":
-            $empty["clients"] = $qlist("crm_client", 300);
-            $empty["offers"] = $qlist("crm_offer", 300);
-            if (post_type_exists("lead_task")) {
-                $ta = upsellio_crm_app_get_tasks_query_args(500);
-                $empty["tasks"] = upsellio_crm_app_sort_tasks_by_priority(get_posts($ta));
-            }
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["clients"], $empty["offers"], $empty["tasks"]));
-
-            return $empty;
-
-        case "search":
-            $sq = isset($_GET["crm_q"]) ? trim(sanitize_text_field(wp_unslash($_GET["crm_q"]))) : "";
-            if ($sq !== "") {
-                $types = [
-                    "clients" => "crm_client",
-                    "offers" => "crm_offer",
-                    "tasks" => "lead_task",
-                    "leads" => "crm_lead",
-                    "contacts" => "crm_contact",
-                    "contracts" => "crm_contract",
-                ];
-                foreach ($types as $collection => $post_type) {
-                    if (!post_type_exists($post_type)) {
-                        continue;
-                    }
-                    $matches = get_posts([
-                        "post_type" => $post_type,
-                        "post_status" => $st,
-                        "s" => $sq,
-                        "posts_per_page" => 60,
-                    ]);
-                    $empty[$collection] = array_values(array_filter($matches, static function ($post) {
-                        return $post instanceof WP_Post && current_user_can("read_post", $post->ID) && current_user_can("edit_post", $post->ID);
-                    }));
-                }
-            }
-            upsellio_crm_app_prime_post_meta_cache(array_merge($empty["clients"], $empty["offers"], $empty["tasks"], $empty["leads"], $empty["contacts"], $empty["contracts"]));
-            return $empty;
-
-        case "settings":
-            $empty["contract_template_html"] = function_exists("upsellio_contracts_get_default_template_html") ? (string) upsellio_contracts_get_default_template_html() : "";
-            $empty["contract_template_css"] = function_exists("upsellio_contracts_get_default_template_css") ? (string) upsellio_contracts_get_default_template_css() : "";
-
-            return $empty;
-
-        default:
-            return $empty;
-    }
-}
-
-/**
- * Długie opcje (prompty, konteksty AI) — zachowuje dosłowny znak mniejszości (np. porównania budżetu w ICP), bez przycinania jak {@see sanitize_textarea_field()}.
- */
-function upsellio_crm_app_sanitize_large_text_option($value)
-{
-    $value = wp_unslash((string) $value);
-    $value = wp_check_invalid_utf8($value, true);
-    $max = (int) apply_filters("upsellio_crm_app_max_option_text_length", 500000);
-    if ($max > 0 && strlen($value) > $max) {
-        $value = substr($value, 0, $max);
-    }
-
-    return $value;
-}
-
-/**
- * Global CRM settings affect all staff and automation; restrict them to administrators.
- */
-function upsellio_crm_app_user_can_save_quick_settings()
-{
-    return current_user_can("manage_options");
-}
+defined("ABSPATH") || exit;
 
 /**
  * Website enquiries: a private, per-submission attribution journal.
- * The existing lead CPT remains the single contact record. Do not copy PII
+ * Each lead post represents one submission. Do not copy PII
  * into the journal or invent earlier submissions from overwritten metadata.
  */
 function upsellio_web_enquiry_register(): void
@@ -861,7 +33,7 @@ function upsellio_web_enquiry_page_path(string $url, bool $same_site = true): st
 function upsellio_web_enquiry_snapshot($check, $lead_id, $meta_key, $meta_value, $prev_value)
 {
     // update_post_meta runs this filter even if the value is unchanged. The
-    // canonical CRM writer sets this marker after all attribution fields.
+    // canonical WWW writer sets this marker after all attribution fields.
     if ($check !== null || $meta_key !== "_upsellio_lead_consent_ua" ||
         get_post_type($lead_id) !== "lead" || !post_type_exists("ups_web_enquiry")) {
         return $check;
@@ -1012,11 +184,10 @@ function upsellio_web_enquiry_admin_screen(): void
         $form = $get("form", "form_origin") ?: "Nieustalony";
         $service = $get("service") ?: "Nieustalona";
         $status = $status_by_id[$lead_id] ?? "Bez statusu";
-        $crm_id = (int) get_post_meta($lead_id, "_upsellio_synced_crm_lead_id", true);
-        $crm_status = $crm_id > 0 ? (string) get_post_meta($crm_id, "_ups_lead_qualification_status", true) : "";
-        if ($crm_status !== "" && !in_array($status, ["Wygrany","Przegrany"],true)) {
-            $status = ["new"=>"Nowy","contact"=>"Do kontaktu","qualified"=>"Zakwalifikowany","nurturing"=>"Nurturing","converted"=>"Skonwertowany","rejected"=>"Odrzucony"][$crm_status] ?? $status;
-        }
+        if (in_array($form, ["contact-click","tel-click","mailto-click"],true)) continue;
+        $mail = strtolower(trim((string)get_post_meta($lead_id,"_upsellio_lead_email",true)));
+        $tel = preg_replace("/[^0-9]/","",(string)get_post_meta($lead_id,"_upsellio_lead_phone",true));
+        $contactKey = $mail !== "" ? "m:".$mail : ($tel !== "" ? "t:".$tel : "i:".$lead_id);
         $values = ["source" => $source, "form" => $form, "service" => $service, "status" => $status];
         foreach ($values as $key => $value) $options[$key][$value] = $value;
         $matches = true;
@@ -1033,9 +204,9 @@ function upsellio_web_enquiry_admin_screen(): void
             "goal" => $get("goal"), "budget" => $get("budget"), "score" => $get("score"),
             "test" => $is_test,
         ];
-        $records[] = $row; $unique[$lead_id] = true;
-        if (in_array($status, ["Zakwalifikowany","Oferta","Wygrany","Skonwertowany"],true)) $qualified[$lead_id] = true;
-        if ($status === "Wygrany") $won[$lead_id] = true;
+        $records[] = $row; $unique[$contactKey] = true;
+        if (in_array($status, ["Zakwalifikowany","Oferta","Wygrany","Skonwertowany"],true)) $qualified[$contactKey] = true;
+        if ($status === "Wygrany") $won[$contactKey] = true;
         $trend[$date] = ($trend[$date] ?? 0) + 1;
         foreach (["source", "form", "service", "status", "page", "landing", "campaign", "device"] as $key) {
             $value = $row[$key] ?: "Nieustalone";
@@ -1051,10 +222,9 @@ function upsellio_web_enquiry_admin_screen(): void
     ?>
     <div class="wrap">
       <h1>Leady WWW – centrum zapytań</h1>
-      <p>Jedna baza kontaktów CRM. Zgłoszenia są osobnym dziennikiem atrybucji, bez kopiowania danych kontaktowych.</p>
+      <p>Każde zgłoszenie zachowuje własną historię. Kontakty grupujemy według e-maila lub numeru telefonu.</p>
       <p><a class="button" href="<?php echo esc_url(admin_url("edit.php?post_type=lead")); ?>">Baza kontaktów</a>
-      <a class="button" href="<?php echo esc_url(home_url("/crm-app/?view=leads")); ?>">Leady w CRM</a>
-      <a class="button" href="<?php echo esc_url(home_url("/crm-app/?view=analytics&atab=marketing")); ?>">Raporty GA4 / GSC / Ads</a></p>
+      </p>
       <form method="get" action="<?php echo esc_url($url); ?>" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0">
         <input type="hidden" name="page" value="upsellio-web-leads">
         <label>Widok<br><select name="mode"><option value="enquiries" <?php selected($mode, "enquiries"); ?>>Pojedyncze zgłoszenia</option><option value="contacts" <?php selected($mode, "contacts"); ?>>Kontakty historyczne</option></select></label>
@@ -1091,7 +261,7 @@ function upsellio_web_enquiry_admin_screen(): void
       </div>
       <h2>Rejestr <?php echo $mode === "contacts" ? "kontaktów" : "zgłoszeń"; ?></h2>
       <div style="overflow:auto"><table class="widefat striped" style="min-width:1250px">
-      <thead><tr><?php foreach (["Data","Kontakt CRM","Usługa / cel","Status","Źródło / medium","Kampania / treść / fraza","Formularz / podstrona / wejście","Urządzenie","Budżet / scoring"] as $h): ?><th><?php echo esc_html($h); ?></th><?php endforeach; ?></tr></thead>
+      <thead><tr><?php foreach (["Data","Kontakt WWW","Usługa / cel","Status","Źródło / medium","Kampania / treść / fraza","Formularz / podstrona / wejście","Urządzenie","Budżet / scoring"] as $h): ?><th><?php echo esc_html($h); ?></th><?php endforeach; ?></tr></thead>
       <tbody><?php foreach (array_slice($records,($page-1)*50,50) as $r): $lead = $r["lead_id"]; ?>
         <tr><td><?php echo esc_html($r["date"]); ?></td>
         <td><a href="<?php echo esc_url(get_edit_post_link($lead, "raw") ?: admin_url("edit.php?post_type=lead")); ?>">#<?php echo (int) $lead; ?> <?php echo esc_html(get_the_title($lead)); ?></a><?php if ($r["test"]) echo " (test)"; ?><br><?php echo esc_html((string) get_post_meta($lead,"_upsellio_lead_email",true)); ?><br><?php echo esc_html((string) get_post_meta($lead,"_upsellio_lead_phone",true)); ?></td>
@@ -1150,7 +320,7 @@ function upsellio_web_microform_handle(): void
     if (upsellio_crm_is_rate_limited($email)) wp_send_json_error(["message"=>"Za dużo zgłoszeń. Spróbuj później."],429);
     $is_internal = !empty($GLOBALS["upsellio_web_enquiry_internal"]);
     $event = wp_generate_uuid4();
-    $existing = function_exists("upsellio_crm_find_existing_wp_lead_by_email") ? (int) upsellio_crm_find_existing_wp_lead_by_email($email) : 0;
+    $existing = 0;
     $name = $existing ? get_the_title($existing) : "";
     $company = $kind === "url" ? $subject : ($existing ? (string)get_post_meta($existing,"_upsellio_lead_company",true) : "");
     $message = "Prośba o bezpłatną diagnozę. " . ($kind === "url" ? "Adres strony lub profilu: " : "Fraza do audytu: ") . $subject;
@@ -1177,8 +347,7 @@ function upsellio_web_microform_handle(): void
     if ($lead_id <= 0) wp_send_json_error(["message"=>"Nie udało się zapisać zgłoszenia. Spróbuj ponownie."],500);
     if ($is_internal) {
         update_post_meta($lead_id,"_upsellio_lead_internal_tester","1");
-        $crm_id = (int)get_post_meta($lead_id,"_upsellio_synced_crm_lead_id",true);
-        if ($crm_id) update_post_meta($crm_id,"_upsellio_lead_internal_tester","1");
+
     }
     if (function_exists("upsellio_crm_send_emails")) upsellio_crm_send_emails($lead_id,$name ?: "Zgłoszenie WWW",$email,$message);
     if (function_exists("upsellio_crm_schedule_followup")) upsellio_crm_schedule_followup($lead_id);
@@ -1403,7 +572,7 @@ function upsellio_web_microform_script(): string
                 const form=select.closest("form");
                 const canonical=form && form.querySelector('input[name="action"][value="upsellio_submit_lead"]');
                 const budget=/budget/.test(select.name),labels=groups[key][budget?"budget":"goals"];
-                // Only write new values for the known canonical CRM fields. A
+                // Only write new values for the known canonical WWW fields. A
                 // third-party form's option contract is not assumed.
                 if(!canonical&&!/^lead_(goal|budget)$/.test(select.name))return;
                 const old=select.value;
@@ -1596,6 +765,7 @@ function ups_ad_report($days,$by,$device="",$filter=""){
         $v=static function($k)use($id){return (string)get_post_meta($id,"_ups_web_".$k,true);};
         $lead=(int)$v("lead");
         if(!$lead||get_post_type($lead)!=="lead"||get_post_status($lead)==="trash")continue;
+        if(in_array($v("form"),["contact-click","tel-click","mailto-click"],true))continue;
         if($v("test")==="1"||get_post_meta($lead,"_upsellio_lead_internal_tester",true)==="1"){
             $tests++;if(get_post_meta($id,"_ups_delivery_probe",true))$probe=$id;
             continue;
@@ -1607,18 +777,20 @@ function ups_ad_report($days,$by,$device="",$filter=""){
         $last=max($last,$id);
         $rows[$k]["leads"]=($rows[$k]["leads"]??0)+1;
         $all["leads"]=($all["leads"]??0)+1;
-        $crm=(int)get_post_meta($lead,"_upsellio_synced_crm_lead_id",true);
-        if($crm&&get_post_status($crm)&&get_post_status($crm)!=="trash")$linked++;
+        $linked++;
         if(get_post_meta($id,"_ups_ad_mail",true)==="ok")$all["ok"]=($all["ok"]??0)+1;
         if(get_post_meta($id,"_ups_ad_mail",true)==="failed")$errors++;
-        if(isset($seen[$lead]))continue;
-        $seen[$lead]=1;
+        $mail=strtolower(trim((string)get_post_meta($lead,"_upsellio_lead_email",true)));
+        $tel=preg_replace("/[^0-9]/","",(string)get_post_meta($lead,"_upsellio_lead_phone",true));
+        $contactKey=$mail!==""?"m:".$mail:($tel!==""?"t:".$tel:"i:".$lead);
+        if(isset($seen[$contactKey]))continue;
+        $seen[$contactKey]=1;
         $terms=wp_get_object_terms($lead,"lead_status",["fields"=>"slugs"]);
         $status=is_array($terms)?($terms[0]??""):"";
-        $qual=$crm?get_post_meta($crm,"_ups_lead_qualification_status",true):"";
+
         $won=$status==="won";
-        $lost=$status==="lost"||(!$won&&$qual==="rejected");
-        $values=["unique"=>1,"qualified"=>(int)($won||(!$lost&&(in_array($status,["qualified","proposal"],true)||in_array($qual,["qualified","converted"],true)))),"won"=>(int)$won,"lost"=>(int)$lost,"value"=>$won?(float)get_post_meta($lead,"_upsellio_lead_close_value",true):0];
+        $lost=$status==="lost";
+        $values=["unique"=>1,"qualified"=>(int)($won||(!$lost&&(in_array($status,["qualified","proposal"],true)))),"won"=>(int)$won,"lost"=>(int)$lost,"value"=>$won?(float)get_post_meta($lead,"_upsellio_lead_close_value",true):0];
         foreach($values as $e=>$n){$rows[$k][$e]=($rows[$k][$e]??0)+$n;$all[$e]=($all[$e]??0)+$n;}
     }
     uasort($rows,static function($x,$y){return [($y["qualified"]??0),($y["leads"]??0),($y["view"]??0)]<=>[($x["qualified"]??0),($x["leads"]??0),($x["view"]??0)];});
@@ -1632,14 +804,14 @@ add_action("admin_menu",static function(){
 function ups_ad_panel(){
     if(!current_user_can("manage_options"))wp_die("Brak dostępu","",["response"=>403]);
     $get=static function($k){return is_string($_GET[$k]??null)?sanitize_text_field(wp_unslash($_GET[$k])):"";};
-    $groups=["campaign"=>"Źródło / medium / kampania","creative"=>"Kreacja · utm_content","term"=>"Fraza · utm_term","device"=>"Urządzenie","landing"=>"Strona wejścia","page"=>"Strona zdarzenia","day"=>"Dzień","form"=>"Formularz CRM","service"=>"Usługa CRM"];
+    $groups=["campaign"=>"Źródło / medium / kampania","creative"=>"Kreacja · utm_content","term"=>"Fraza · utm_term","device"=>"Urządzenie","landing"=>"Strona wejścia","page"=>"Strona zdarzenia","day"=>"Dzień","form"=>"Formularz WWW","service"=>"Usługa WWW"];
     $by=isset($groups[$get("by")])?$get("by"):"campaign";
     $days=in_array((int)$get("days"),[1,7,14,30,90],true)?(int)$get("days"):30;
     $device=in_array($get("device"),["desktop","mobile"],true)?$get("device"):"";
     $filter=substr($get("campaign"),0,80);
     $d=ups_ad_report($days,$by,$device,$filter);$a=$d["all"];
     $rate=static function($n,$base){return $base?number_format_i18n($n*100/$base,1)."%":"–";};
-    $cols=["entry"=>"Wejścia","view"=>"Strony","engaged"=>"15 s","deep"=>"75%","cta"=>"Do kontaktu","tel"=>"Tel.","email"=>"E-mail","start"=>"Start","details"=>"Dane","date"=>"Termin","attempt"=>"Wyślij","error"=>"Błąd","success"=>"Sukces WWW","leads"=>"CRM","unique"=>"Osoby","qualified"=>"Kwalif.","won"=>"Wygrane","lost"=>"Utracone","value"=>"Wartość zł"];
+    $cols=["entry"=>"Wejścia","view"=>"Strony","engaged"=>"15 s","deep"=>"75%","cta"=>"Do kontaktu","tel"=>"Tel.","email"=>"E-mail","start"=>"Start","details"=>"Dane","date"=>"Termin","attempt"=>"Wyślij","error"=>"Błąd","success"=>"Sukces WWW","leads"=>"Zgłoszenia","unique"=>"Osoby","qualified"=>"Kwalif.","won"=>"Wygrane","lost"=>"Utracone","value"=>"Wartość zł"];
     $opts=static function($list,$v){foreach($list as $id=>$name)echo '<option value="'.esc_attr($id).'" '.selected($v,$id,false).'>'.esc_html($name).'</option>';};
     ?>
     <div class="wrap" id="ups-ads">
@@ -1652,12 +824,12 @@ function ups_ad_panel(){
     <label>Kampania zawiera<input name="campaign" maxlength="80" value="<?php echo esc_attr($filter);?>"></label>
     <button class="button button-primary">Pokaż</button><a class="button" href="<?php echo esc_url(admin_url("admin.php?page=upsellio-web-leads"));?>">Otwórz zgłoszenia</a></form></section>
     <?php if(!$d["ready"]||$d["cut"])echo '<p role="alert">Dane niepełne. Sprawdź bazę lub skróć zakres raportu.</p>';?>
-    <div class="cards"><?php foreach(["entry"=>"Wejścia ze zgodą","start"=>"Starty formularzy","leads"=>"Zgłoszenia CRM","unique"=>"Kontakty","qualified"=>"Zakwalifikowane","won"=>"Wygrane","value"=>"Wartość wygranych zł"] as $k=>$label)echo '<div>'.esc_html($label).'<b>'.esc_html(number_format_i18n($a[$k]??0,$k==="value"?2:0)).'</b></div>';?></div>
+    <div class="cards"><?php foreach(["entry"=>"Wejścia ze zgodą","start"=>"Starty formularzy","leads"=>"Zgłoszenia WWW","unique"=>"Kontakty","qualified"=>"Zakwalifikowane","won"=>"Wygrane","value"=>"Wartość wygranych zł"] as $k=>$label)echo '<div>'.esc_html($label).'<b>'.esc_html(number_format_i18n($a[$k]??0,$k==="value"?2:0)).'</b></div>';?></div>
     <section><h2>Od wizyty do potwierdzenia</h2>
     <?php foreach(["view","engaged","deep","start","attempt","success","error"] as $k){$num=$a[$k]??0;
     echo '<div class="meter"><span>'.esc_html(["view"=>"Odwiedzone strony","engaged"=>"Aktywne po 15 s","deep"=>"Przewinięcie 75%","start"=>"Start formularza","attempt"=>"Próba wysłania","success"=>"Potwierdzenie WWW","error"=>"Błąd formularza"][$k]).'</span><progress max="'.max(1,$a["view"]??0,$num).'" value="'.$num.'"></progress><strong>'.$num.'</strong></div>';}?>
     <p>Każdy sygnał WWW liczony raz na stronę w sesji karty ze zgodą statystyczną. Sesja wygasa po 30 minutach bez zdarzeń. Telefon i e-mail oznaczają kliknięcia. Starty, błędy i potwierdzenia mogą dotyczyć tej samej sesji.</p>
-    <p>CRM obejmuje zapisane zgłoszenia także bez zgody statystycznej. Kontakt przypisany do ostatniego zgłoszenia w wybranym zakresie i filtrze. Status i wartość wygranej są bieżące. Nie sumuj kontaktów z osobnych filtrów. Brak UTM ogranicza przypisanie. Podziały według usługi i formularza dotyczą tylko CRM.</p></section>
+    <p>Rejestr obejmuje zapisane zgłoszenia także bez zgody statystycznej. Kontakt przypisany do ostatniego zgłoszenia w wybranym zakresie i filtrze. Status i wartość wygranej są bieżące. Nie sumuj kontaktów z osobnych filtrów. Brak UTM ogranicza przypisanie. Podziały według usługi i formularza dotyczą tylko WWW.</p></section>
     <section><h2><?php echo esc_html($groups[$by]);?></h2><p>Od <?php echo esc_html($d["since"]);?> · najpierw grupy z największą liczbą zakwalifikowanych kontaktów. Przewiń w prawo, aby zobaczyć wyniki sprzedaży.</p>
     <div class="scroll"><table class="widefat striped"><thead><tr><th>Grupa</th><?php foreach($cols as $label)echo "<th>".esc_html($label)."</th>";?><th>Jakość</th></tr></thead><tbody>
     <?php foreach($d["rows"] as $key=>$row){echo '<tr><td>'.esc_html($key).'</td>';foreach($cols as $col=>$name)echo '<td>'.esc_html(number_format_i18n($row[$col]??0,$col==="value"?2:0)).'</td>';echo '<td>'.esc_html($rate($row["qualified"]??0,$row["unique"]??0)).'</td></tr>';}?>
@@ -1666,13 +838,13 @@ function ups_ad_panel(){
     <section><h2>Opłacalność wybranego zakresu</h2><label>Wydatki na reklamy w zł dla powyższego filtra<input id="ups-cost" type="number" step="0.01" min="0" placeholder="Wpisz koszt z panelu reklam"></label><p id="ups-returns" aria-live="polite"></p>
     <script>(()=>{const el=document.getElementById('ups-cost'),[n,q,w,v]=<?php echo wp_json_encode([$a["unique"]??0,$a["qualified"]??0,$a["won"]??0,$a["value"]??0]);?>;
     el.oninput=()=>{const cost=el.valueAsNumber,price=x=>x?(cost/x).toFixed(2)+' zł':'–';document.getElementById('ups-returns').textContent=cost>0?'Koszt kontaktu '+price(n)+' · kwalifikacji '+price(q)+' · wygranej '+price(w)+' · wartość wygranych / koszt '+(v? (v/cost).toFixed(2)+'×':'–'):''}})();</script>
-    <p>Kwota służy wyłącznie do obliczeń w tej karcie. Wartość wygranych w CRM może różnić się od opłaconych faktur.</p></section>
-    <section><h2>Kontrola dostarczenia</h2><p><?php echo esc_html("Powiązane z dodatkowym rekordem CRM ".$d["linked"]." · powiadomienia przyjęte przez wp_mail ".($a["ok"]??0)." · błędy wysyłki ".$d["errors"]." · testy pominięte ".$d["tests"]);?></p>
+    <p>Kwota służy wyłącznie do obliczeń w tej karcie. Wartość wygranych w rejestrze może różnić się od opłaconych faktur.</p></section>
+    <section><h2>Kontrola dostarczenia</h2><p><?php echo esc_html("Powiązane ze zgłoszeniem WWW ".$d["linked"]." · powiadomienia przyjęte przez wp_mail ".($a["ok"]??0)." · błędy wysyłki ".$d["errors"]." · testy pominięte ".$d["tests"]);?></p>
     <p>Przyjęcie przez serwer wysyłający nie gwarantuje obecności w skrzynce. Historyczne zgłoszenia mogą nie mieć statusu e-mail. Liczniki WWW są przechowywane przez 92 dni.</p></section></div>
     <?php
 }
 
-// Tie mail transport to this request's CRM journal, never to a user-provided ID.
+// Tie mail transport to this request's WWW journal, never to a user-provided ID.
 function ups_ad_mail_result($args,$ok){
     $id=(int)($GLOBALS["ups_ad_journal"]??0);
     if(!$id||!is_array($args)||strpos((string)($args["subject"]??""),"Lead:")===false)return;
@@ -1696,8 +868,7 @@ add_action("shutdown",static function(){
     if(!$lead||get_post_type($lead)!=="lead"||get_the_title($lead)!=="Test techniczny UP1912 nie dzwonić")return;
     update_post_meta($id,"_ups_delivery_probe",1);
     update_post_meta($lead,"_upsellio_lead_internal_tester","1");
-    $crm=(int)get_post_meta($lead,"_upsellio_synced_crm_lead_id",true);
-    if($crm)update_post_meta($crm,"_upsellio_lead_internal_tester","1");
+
     wp_clear_scheduled_hook("upsellio_crm_followup_reminder",[$lead]);
     foreach(get_posts(["post_type"=>"lead_task","meta_key"=>"_upsellio_task_lead_id","meta_value"=>$lead,"fields"=>"ids","posts_per_page"=>10]) as $task){
         if(!in_array(get_post_meta($task,"_upsellio_task_type",true),["followup-4h","followup-24h"],true))continue;
@@ -1710,9 +881,9 @@ add_filter("rest_prepare_page",static function($response,$post,$request){
     if((int)$post->ID!==947||$request->get_param("context")!=="edit"||!current_user_can("manage_options"))return $response;
     $d=ups_ad_report(30,"campaign");$p=$d["probe"];
     $lead=$p?(int)get_post_meta($p,"_ups_web_lead",true):0;
-    $crm=$lead?(int)get_post_meta($lead,"_upsellio_synced_crm_lead_id",true):0;
+
     $data=$response->get_data();
-    $data["meta"]["ups_ad_health"]=["ready"=>$d["ready"],"totals"=>$d["all"],"groups"=>count($d["rows"]),"errors"=>$d["errors"],"linked"=>$d["linked"],"tests"=>$d["tests"],"probe"=>$p,"lead"=>$lead,"legacy_phone"=>function_exists("upsellio_crm_normalize_diagnosis_phone"),"endpoint_limit"=>function_exists("upsellio_crm_is_endpoint_rate_limited"),"synced"=>$crm&&get_post_status($crm),"mail"=>$p?get_post_meta($p,"_ups_ad_mail",true):""];
+    $data["meta"]["ups_ad_health"]=["ready"=>$d["ready"],"totals"=>$d["all"],"groups"=>count($d["rows"]),"errors"=>$d["errors"],"linked"=>$d["linked"],"tests"=>$d["tests"],"probe"=>$p,"lead"=>$lead,"legacy_phone"=>function_exists("upsellio_crm_normalize_diagnosis_phone"),"endpoint_limit"=>function_exists("upsellio_crm_is_endpoint_rate_limited"),"recorded"=>$lead&&get_post_status($lead),"mail"=>$p?get_post_meta($p,"_ups_ad_mail",true):""];
     $response->set_data($data);
     return $response;
 },20,3);
@@ -1786,8 +957,7 @@ function ups_ad_phone_submit(){
     if($id<=0)$redirect("save");
     if(!empty($GLOBALS["upsellio_web_enquiry_internal"])){
         update_post_meta($id,"_upsellio_lead_internal_tester","1");
-        $crm=(int)get_post_meta($id,"_upsellio_synced_crm_lead_id",true);
-        if($crm)update_post_meta($crm,"_upsellio_lead_internal_tester","1");
+
     }
     upsellio_crm_send_emails($id,$name,"",$message);
     if(!ups_ad_fixture()&&function_exists("upsellio_crm_schedule_followup"))upsellio_crm_schedule_followup($id);

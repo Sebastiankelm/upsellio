@@ -122,7 +122,6 @@ function upsellio_get_mailto_href($email)
 require_once get_template_directory() . "/inc/technical-seo.php";
 require_once get_template_directory() . "/inc/seo-indexing-fixes.php";
 
-require_once get_template_directory() . "/inc/admin-tools.php";
 require_once get_template_directory() . "/inc/home-media.php";
 require_once get_template_directory() . "/inc/template-assets.php";
 
@@ -349,63 +348,9 @@ function upsellio_ensure_offer_page_exists()
     upsellio_upsert_page_with_template("marketing-meta-ads", "Meta Ads", "page-marketing-meta-ads.php");
     upsellio_upsert_page_with_template("marketing-google-ads", "Google Ads", "page-marketing-google-ads.php");
     upsellio_upsert_page_with_template("tworzenie-stron-internetowych", "Tworzenie stron internetowych", "page-tworzenie-stron-internetowych.php");
-    upsellio_upsert_page_with_template("marketing-dla-butiku", "Marketing dla butiku", "page-marketing-butiku.php");
 }
 add_action("admin_init", "upsellio_ensure_offer_page_exists");
 
-function upsellio_ensure_butik_in_primary_menu()
-{
-    if (!is_admin() || !current_user_can("edit_theme_options")) {
-        return;
-    }
-
-    $locations = get_nav_menu_locations();
-    $menu_id = isset($locations["primary"]) ? (int) $locations["primary"] : 0;
-    if ($menu_id <= 0) {
-        return;
-    }
-
-    $page = get_page_by_path("marketing-dla-butiku");
-    if (!($page instanceof WP_Post) || $page->post_status !== "publish") {
-        return;
-    }
-    $page_id = (int) $page->ID;
-
-    $items = wp_get_nav_menu_items($menu_id, ["post_status" => "any"]);
-    if (is_array($items)) {
-        foreach ($items as $item) {
-            if ((int) ($item->object_id ?? 0) === $page_id) {
-                return;
-            }
-            $url = (string) ($item->url ?? "");
-            if ($url !== "" && strpos($url, "/marketing-dla-butiku") !== false) {
-                return;
-            }
-        }
-    }
-
-    $position = 4;
-    if (is_array($items)) {
-        foreach ($items as $item) {
-            $url = (string) ($item->url ?? "");
-            if (strpos($url, "/tworzenie-stron-internetowych") !== false) {
-                $position = (int) $item->menu_order + 1;
-                break;
-            }
-        }
-    }
-
-    wp_update_nav_menu_item($menu_id, 0, [
-        "menu-item-title" => "Marketing dla butiku",
-        "menu-item-object-id" => $page_id,
-        "menu-item-object" => "page",
-        "menu-item-type" => "post_type",
-        "menu-item-status" => "publish",
-        "menu-item-parent-id" => 0,
-        "menu-item-position" => $position,
-    ]);
-}
-add_action("admin_init", "upsellio_ensure_butik_in_primary_menu");
 
 function upsellio_ensure_blog_page_exists()
 {
@@ -1357,10 +1302,10 @@ require_once get_template_directory() . "/inc/definitions-data.php";
 require_once get_template_directory() . "/inc/cities-seed.php";
 require_once get_template_directory() . "/inc/definitions-seed.php";
 require_once get_template_directory() . "/inc/blog-seo-tool.php";
+require_once get_template_directory() . "/inc/website-guard.php";
 require_once get_template_directory() . "/inc/crm.php";
 require_once get_template_directory() . "/inc/analytics-internal-exclude.php";
 require_once get_template_directory() . "/inc/cookie-consent.php";
-require_once get_template_directory() . "/inc/landing-butik-analytics.php";
 require_once get_template_directory() . "/inc/seo-automation.php";
 require_once get_template_directory() . "/inc/data-schema.php";
 require_once get_template_directory() . "/inc/batch-api.php";
@@ -1370,19 +1315,7 @@ require_once get_template_directory() . "/inc/server-side-tracking.php";
 require_once get_template_directory() . "/inc/gsc-keyword-analysis.php";
 require_once get_template_directory() . "/inc/google-oauth-managed.php";
 require_once get_template_directory() . "/inc/google-oauth-bridge.php";
-require_once get_template_directory() . "/inc/client-audit-data.php";
-require_once get_template_directory() . "/inc/client-audit-insights.php";
-require_once get_template_directory() . "/inc/client-audit.php";
-require_once get_template_directory() . "/inc/client-audit-oauth.php";
-require_once get_template_directory() . "/inc/client-audit-sync.php";
-require_once get_template_directory() . "/inc/client-audit-features.php";
-require_once get_template_directory() . "/inc/client-audit-intelligence.php";
-require_once get_template_directory() . "/inc/client-audit-crm-attribution.php";
-require_once get_template_directory() . "/inc/client-audit-trust-scores.php";
-require_once get_template_directory() . "/inc/client-audit-clarity.php";
 require_once get_template_directory() . "/inc/meta-ads-api.php";
-require_once get_template_directory() . "/inc/client-audit-meta.php";
-require_once get_template_directory() . "/inc/client-audit-meta-oauth.php";
 require_once get_template_directory() . "/inc/breadcrumbs.php";
 require_once get_template_directory() . "/inc/advanced-tests.php";
 require_once get_template_directory() . "/inc/portfolio-seed.php";
@@ -1406,11 +1339,9 @@ require_once get_template_directory() . "/inc/ai-anomaly-explainer.php";
 require_once get_template_directory() . "/inc/ai-page-performance.php";
 require_once get_template_directory() . "/inc/ai-icp-refiner.php";
 require_once get_template_directory() . "/inc/ai-form-ab-suggestor.php";
-require_once get_template_directory() . "/inc/ai-contract-followup.php";
 require_once get_template_directory() . "/inc/ai-sales-playbook.php";
 require_once get_template_directory() . "/inc/ai-ads-spend-reviewer.php";
 require_once get_template_directory() . "/inc/ai-ad-copy-generator.php";
-require_once get_template_directory() . "/inc/ai-cold-outreach.php";
 require_once get_template_directory() . "/inc/anthropic-crm-leads-inbox.php";
 require_once get_template_directory() . "/inc/keyword-research.php";
 require_once get_template_directory() . "/inc/anthropic-offer-ai.php";
@@ -1421,15 +1352,13 @@ require_once get_template_directory() . "/inc/anthropic-blog-bot.php";
 require_once get_template_directory() . "/inc/cpt-ai-optimizer.php";
 require_once get_template_directory() . "/inc/anthropic-topic-generator.php";
 require_once get_template_directory() . "/inc/anthropic-ai-tests.php";
-require_once get_template_directory() . "/inc/sales-engine.php";
 require_once get_template_directory() . "/inc/crm-data-context.php";
-require_once get_template_directory() . "/inc/automation-suite.php";
 $suggestions_php = get_template_directory() . "/inc/suggestions.php";
 if (is_readable($suggestions_php)) {
     require_once $suggestions_php;
 }
-require_once get_template_directory() . "/inc/crm-app.php";
-require_once get_template_directory() . "/inc/crm-app/defaults.php";
+require_once get_template_directory() . "/inc/website-enquiries.php";
+require_once get_template_directory() . "/inc/settings-defaults.php";
 require_once get_template_directory() . "/inc/contracts.php";
 
 function upsellio_setup()
