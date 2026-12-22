@@ -2,10 +2,29 @@
 /**
  * Plugin Name: Upsellio – oferta i miasta
  * Description: Tytuły Rank Math, nagłówki i linki do usług w szablonie Upsellio.
- * Version: 1.0.0
+ * Version: 1.0.4
  */
 defined('ABSPATH') || exit;
 
+// Remove only the promo wrapper adjacent to the shared v3 navigation.
+function upsellio_without_directory_promo($html) {
+    $from = strpos($html, '<div id="ups-v3-directory-promo"');
+    if ($from === false) return $html;
+    $to = strpos($html, '<header id="ups-v3-directory-nav"', $from);
+    if ($to === false || $to - $from > 2200) return $html;
+    $strip = substr($html, $from, $to - $from);
+    if (strpos($strip, 'Bezpłatna diagnoza reklam i strony') === false || substr_count($strip,'</div>') !== 2) return $html;
+    return substr($html, 0, $from).substr($html, $to);
+}
+add_action('plugins_loaded', static function () {
+    if (is_admin() || wp_doing_ajax() || wp_doing_cron() || !defined('WP_USE_THEMES') || !WP_USE_THEMES
+        || isset($_GET['rest_route']) || strpos($_SERVER['REQUEST_URI'] ?? '', '/wp-json/') === 0
+        || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') return;
+    ob_start('upsellio_without_directory_promo');
+}, -10000);
+add_action('wp_head', static function () {
+    echo '<style id="upsellio-hide-directory-promo">#ups-v3-directory-promo{display:none!important}</style>';
+}, 99);
 add_action('wp', static function () {
     if (is_admin() || is_feed() || is_embed() || !is_singular(['miasto','page']) || post_password_required()) return;
     $slug = get_post_field('post_name', get_queried_object_id());
