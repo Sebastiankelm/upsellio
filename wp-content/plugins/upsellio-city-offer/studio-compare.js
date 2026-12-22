@@ -1,5 +1,5 @@
 (()=>{
-const src=document.currentScript.src, photo=new URL('kuchnie.jpg',src).href;
+const src=document.currentScript.src, photo=new URL('studio.jpg',src).href;
 function draw(){
  const section=document.querySelector('#przed-po');
  if(!section)return false;
@@ -11,12 +11,8 @@ function draw(){
  const add=(parent,cls,html)=>{
   const el=document.createElement('div');el.className=cls+' u-view';el.innerHTML=html;el.setAttribute('aria-hidden','true');parent.appendChild(el);
  };
- add(old,'u-then',`<div class="u-brand"><b>Stolarnia Dębowa</b><small>MEBLE NA ZAMÓWIENIE • TRÓJMIASTO</small></div>
- <div class="u-links">Strona główna　 |　 O firmie　 |　 Oferta　 |　 Galeria　 |　 Kontakt</div>
- <div class="u-catalog"><div class="u-aside"><b>Nasza oferta</b><div>»　Meble kuchenne</div><div>»　Szafy wnękowe</div><div>»　Garderoby</div><div>»　Meble biurowe</div><b>Kontakt</b><p>pon. – pt. 8.00 – 16.00<br>Gdańsk, woj. pomorskie</p></div><div class="u-pic"><span>Galeria realizacji　 /　 Kuchnie　 /　 Zdjęcie 1 z 8</span></div><div class="u-about"><b>Witamy na naszej stronie!</b><p>Nasza firma od wielu lat zajmuje się wykonywaniem mebli na indywidualne zamówienie.</p><p>Zapraszamy do zapoznania się z naszą ofertą oraz galerią realizacji.</p><u>czytaj więcej »</u></div></div>`);
- add(modern,'u-now',`<div class="u-top"><b>Dębowa<span>.</span></b><small>Kuchnie　　 Zabudowy　　 Nasze realizacje</small><strong>Gdańsk • Gdynia • Sopot</strong></div>
- <div class="u-main"><div class="u-space"><div>01　 /　 06　　 <b>Dąb naturalny, Gdańsk</b></div></div>
- <div class="u-copy"><small>STOLARNIA DĘBOWA　 /　 TRÓJMIASTO</small><div class="u-title">Kuchnie na wymiar<br><i>w 6 tygodni.</i></div><div class="u-cost">Od 18 000 zł z montażem</div><div class="u-cta">Umów bezpłatną wycenę　 ↗</div><div class="u-stars"><span>★★★★★</span>　4,9 / 5　 ·　 86 opinii</div></div></div>`);
+ add(old,'u-then',`<div class="u-menu"><b>STOLARNIA DĘBOWA</b><span>Start　　 O firmie　　 Oferta　　 Galeria　　 Kontakt</span></div><div class="u-former"><div class="u-snapshot"></div><div class="u-desc"><b>Witamy na naszej stronie</b><p>Od wielu lat wykonujemy meble kuchenne i zabudowy na zamówienie. Zapraszamy do obejrzenia naszej galerii.</p><u>Zobacz realizacje →</u></div></div>`);
+ add(modern,'u-now',`<div class="u-cover"></div><div class="u-menu"><b>DĘBOWA<span>✳</span></b><span>Kuchnie　　 Realizacje　　 O nas</span><strong>Trójmiasto　 ↗</strong></div><div class="u-pitch"><div class="u-rating">★★★★★　4,9　 ·　 86 opinii</div><div class="u-headline">Kuchnie na wymiar<br>w 6 tygodni.</div><div class="u-quote">Od 18 000 zł z montażem</div><div class="u-action">Umów bezpłatną wycenę　 ↗</div></div><div class="u-count">01　 ━━━━━　 04　　 Gdańsk, Oliwa</div>`);
  box.style.setProperty('--u-photo','url("'+photo+'")');
  box.classList.add('u-studio');
  for(const el of [old,modern]){el.classList.add('u-layer');for(const c of el.children)if(!c.classList.contains('u-view'))c.setAttribute('aria-hidden','true')}
@@ -37,17 +33,30 @@ let tries=0;function start(){if(draw()||++tries>60)return;setTimeout(start,150)}
    const phone=find('Projekt pod telefon')?.closest('article')?.firstElementChild;
    const cards=['Kuchnia dębowa','Zabudowa salonu','Szafa wnękowa'].map(t=>find(t)?.previousElementSibling);
    if(!main?.querySelector('svg.ill')||!phone||cards.some(e=>!e?.matches('.ph')))return false;
-   [main,...cards,phone].forEach((el,i)=>{
+   [main,...cards].forEach((el,i)=>{
      if(el.querySelector('.up-photo'))return;
      const img=document.createElement('img');
      img.className='up-photo';
-     img.alt=i===4?'Sklep z kosmetykami na ekranie telefonu':'';
+     img.alt='';
      img.decoding='async';
      img.onload=()=>el.classList.add('up-ready');
-     el.classList.add('up-slot',i===0?'up-banner':i===4?'up-phone':'up-room');
-     img.src=new URL(['stolarnia','kuchnia','salon','szafa','telefon'][i]+'.jpg',root).href;
+     el.classList.add('up-slot',i===0?'up-banner':'up-room');
+     img.src=new URL(['stolarnia','kuchnia','salon','szafa'][i]+'.jpg',root).href;
      el.appendChild(img);
    });
+   if(!phone.querySelector('.run-demo')){
+     const demo=document.createElement('div');
+     demo.className='run-demo';
+     demo.innerHTML=`<div class="run-top"><b>PACE / 01</b><span>SKLEP DEMO</span></div><div class="run-product"><img alt="Srebrno-niebieski but do biegania"><div><strong>Velocity One</strong><small>Silver / Cobalt</small><b>429 zł</b></div></div><div class="run-sizes" role="group" aria-label="Wybierz rozmiar w sklepie demonstracyjnym">${[38,39,40,41,42].map(n=>'<button type="button" aria-pressed="'+(n===40)+'">'+n+'</button>').join('')}</div><button type="button" class="run-buy" aria-live="polite">Dodaj do koszyka　＋</button>`;
+     demo.querySelector('img').src=new URL('pace.jpg',root).href;
+     const buy=demo.querySelector('.run-buy'),sizes=demo.querySelectorAll('.run-sizes button');
+     const reset=()=>{buy.textContent='Dodaj do koszyka　＋';buy.classList.remove('run-ok')};
+     sizes.forEach(b=>b.onclick=()=>{sizes.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));reset()});
+     buy.onclick=()=>{if(buy.classList.contains('run-ok'))return reset();buy.textContent='✓ W koszyku · rozmiar '+demo.querySelector('[aria-pressed=true]').textContent;buy.classList.add('run-ok')};
+     phone.classList.add('run-slot');phone.appendChild(demo);
+     const desc=phone.parentElement.querySelector('h3')?.nextElementSibling;
+     if(desc)desc.textContent='Wybierz rozmiar i dodaj buty do koszyka. Tak działa zakup jednym kciukiem.';
+   }
    return true;
  }
  let count=0;function run(){if(!refresh()&&++count<60)setTimeout(run,150)}run();
