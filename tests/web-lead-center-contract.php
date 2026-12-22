@@ -41,7 +41,7 @@ class TestResponse extends Exception {
 function wp_send_json_success($v) { throw new TestResponse(true,$v,200); }
 function wp_send_json_error($v,$c) { throw new TestResponse(false,$v,$c); }
 function wp_die($msg) { throw new TestResponse(false,["message"=>$msg],403); }
-require __DIR__."/../wp-content/themes/upsellio/inc/crm-app/core.php";
+require __DIR__."/../wp-content/themes/upsellio/inc/website-enquiries.php";
 function expect($ok,$msg) { if (!$ok) throw new RuntimeException($msg); }
 function submit($p) {
     $_POST=$p;

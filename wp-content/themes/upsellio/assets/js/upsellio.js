@@ -937,30 +937,6 @@
     if (type === "mailto") pushDataLayerEvent("contact_click_mail", base);
     if (type === "tel") pushDataLayerEvent("contact_click_phone", base);
     pushDataLayerEvent("contact_click", base);
-
-    if (!window.upsellioData?.ajaxUrl || !window.upsellioData?.contactNonce) return;
-    const body = new URLSearchParams();
-    body.append("action", "upsellio_track_contact_click");
-    body.append("nonce", window.upsellioData.contactNonce);
-    body.append("contact_type", type);
-    body.append("target", target);
-    body.append("landing_url", window.location.href);
-    body.append("referrer", document.referrer || "");
-
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon(window.upsellioData.ajaxUrl, body);
-      return;
-    }
-
-    fetch(window.upsellioData.ajaxUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-      body: body.toString(),
-      keepalive: true,
-      credentials: "same-origin",
-    }).catch(() => {
-      // noop
-    });
   }
 
   document.querySelectorAll('a[href^="mailto:"]').forEach((link) => {

@@ -1666,6 +1666,9 @@ function upsellio_google_oauth_handle_callback()
                 : home_url("/crm-app/?view=ca-accounts&ups_audit_error=" . rawurlencode($exchange->get_error_message())));
             exit;
         }
+        if (!function_exists("ups_audit_oauth_create_account_from_tokens")) {
+            wp_die("Moduł rozliczeń klientów został wycofany.", "Upsellio", ["response"=>410]);
+        }
         $account_id = ups_audit_oauth_create_account_from_tokens(
             (string) $exchange["refresh_token"],
             $client_id,
