@@ -2,12 +2,12 @@
 /**
  * Plugin Name: Upsellio – oferta i miasta
  * Description: Tytuły Rank Math, nagłówki i linki do usług w szablonie Upsellio.
- * Version: 1.0.9
+ * Version: 1.1.1
  */
 defined('ABSPATH') || exit;
 
 // Remove only the promo wrapper adjacent to the shared v3 navigation.
-function upsellio_public_layout_109($html) {
+function upsellio_public_layout_111($html) {
     if (strpos($html, '</body>') !== false && strpos($html,'studio-compare.js')===false
         && rtrim((string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH),'/')==='/tworzenie-stron-internetowych') {
         $base=plugin_dir_url(__FILE__);
@@ -19,6 +19,10 @@ function upsellio_public_layout_109($html) {
         && rtrim((string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH),'/')==='/marketing-meta-ads') {
         $base=plugin_dir_url(__FILE__);
         $html=str_replace('</body>','<script defer src="'.esc_url($base.'salon-review.js').'"></script></body>',$html);
+    }
+    if (strpos($html, '</body>') !== false && strpos($html,'visuals.js')===false
+        && in_array(rtrim((string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH),'/'),['/marketing-google-ads','/tworzenie-stron-internetowych','/realizacje','/blog'],true)) {
+        $html=str_replace('</body>','<script defer src="'.esc_url(plugin_dir_url(__FILE__).'visuals.js').'"></script></body>',$html);
     }
     $from = strpos($html, '<div id="ups-v3-directory-promo"');
     if ($from === false) return $html;
@@ -32,7 +36,7 @@ add_action('plugins_loaded', static function () {
     if (is_admin() || wp_doing_ajax() || wp_doing_cron() || !defined('WP_USE_THEMES') || !WP_USE_THEMES
         || isset($_GET['rest_route']) || strpos($_SERVER['REQUEST_URI'] ?? '', '/wp-json/') === 0
         || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') return;
-    ob_start('upsellio_public_layout_109');
+    ob_start('upsellio_public_layout_111');
 }, -10000);
 add_action('wp_head', static function () {
     echo '<style id="upsellio-hide-directory-promo">#ups-v3-directory-promo{display:none!important}</style>';
