@@ -1,0 +1,14 @@
+.ups-mini[hidden]{display:none!important}
+form.ups-mini{box-sizing:border-box;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:14px;width:100%;margin:12px auto 0;padding:clamp(15px,3vw,24px);background:white;color:#16201c;text-align:left;border-radius:22px;border:1px solid #16201c22;box-shadow:0 12px 32px #16201c0d;font-size:14px;line-height:1.45}
+.ups-mini strong,.ups-mini .ups-ok,.ups-mini button,.ups-mini [role=status]{grid-column:1/-1}
+.ups-mini strong{font-size:18px;line-height:1.3}
+.ups-mini label{display:block;font-size:13px;font-weight:600;line-height:1.45;min-width:0;color:#16201c}
+.ups-mini label input:not([type=checkbox]){width:100%;box-sizing:border-box;display:block;font:inherit;font-size:16px;margin-top:5px;height:46px;background:#fafcfb;border:1px solid #bac9c1;border-radius:11px;color:#16201c;padding:0 12px}
+.ups-mini label.ups-ok{display:flex;align-items:flex-start;gap:10px;font-weight:400;cursor:pointer}
+.ups-mini input[type=checkbox]{appearance:auto;width:19px;height:19px;margin:0;flex:none;accent-color:#07674f}
+.ups-mini a{color:#05664f;text-decoration:underline}
+.ups-mini button{background:#121916;color:white;min-height:48px;border-radius:30px;font-size:15px;font-weight:700;cursor:pointer;border:none}
+.ups-mini :focus-visible{outline:2px solid #008967;outline-offset:2px}
+.ups-mini [role=status]{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.ups-mini [role=status]:empty{display:none}
+@media(max-width:600px){form.ups-mini{grid-template-columns:1fr;gap:11px}}
